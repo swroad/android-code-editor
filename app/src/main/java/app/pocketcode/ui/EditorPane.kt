@@ -237,6 +237,24 @@ private fun WelcomePage(vm: IdeViewModel) {
     ) {
         Text("Pocket Code", color = colors.editorFg, fontSize = 30.sp, fontWeight = FontWeight.Light)
         Text("C · Java · Python · JavaScript · HTML/CSS", color = colors.descriptionFg, fontSize = 14.sp)
+        if (!vm.hasStorageAccess) {
+            Spacer(Modifier.height(16.dp))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(colors.widgetBg, RoundedCornerShape(6.dp))
+                    .border(1.dp, colors.widgetBorder, RoundedCornerShape(6.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("기기의 파일을 열고 바로 저장하려면", color = colors.editorFg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "'모든 파일 접근'을 허용하면 Pydroid처럼 기기의 폴더를 열고, 원래 파일에 저장하고, 그 폴더에서 바로 실행할 수 있어요.",
+                    color = colors.descriptionFg, fontSize = 13.sp, lineHeight = 18.sp,
+                )
+                app.pocketcode.ui.VsButton("권한 허용", { vm.actions?.requestStorageAccess() }, icon = Codicon.LOCK)
+            }
+        }
         Spacer(Modifier.height(22.dp))
         Text("시작", color = colors.editorFg, fontSize = 17.sp)
         WelcomeLink(Codicon.NEW_FILE, "새 파일...") { vm.newFileIn(null) }
