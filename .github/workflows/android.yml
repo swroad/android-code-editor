@@ -18,6 +18,8 @@ jobs:
     name: Build APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -43,6 +45,20 @@ jobs:
           name: pocket-code-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+      # A pre-release that always holds the newest APK, so it can be downloaded on the phone directly.
+      - name: Publish the dev-latest pre-release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk pocket-code.apk
+          gh release delete dev-latest --yes --cleanup-tag || true
+          gh release create dev-latest pocket-code.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Pocket Code (최신 개발 빌드)" \
+            --notes "브랜치 ${GITHUB_REF_NAME}, 커밋 ${GITHUB_SHA::7}에서 빌드했어요. 휴대폰에서 pocket-code.apk를 받아 설치하세요."
 
   device-test:
     name: Emulator tests
