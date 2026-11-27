@@ -36,8 +36,8 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" > /dev/null
 
-      - name: Build the release APK
-        run: ./gradlew --no-daemon assembleRelease
+      - name: Unit tests and the release APK
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
 
       - name: Upload the APK
         uses: actions/upload-artifact@v4
