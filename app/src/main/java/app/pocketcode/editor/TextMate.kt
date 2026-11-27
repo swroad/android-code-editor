@@ -27,21 +27,26 @@ object TextMate {
         }
     }
 
-    /** Makes [themeId] the current TextMate theme. Editors using TextMateColorScheme update automatically. */
-    fun applyTheme(context: Context, themeId: String, dark: Boolean) {
+    /** Parses and registers a theme. Safe to call off the main thread. */
+    fun loadTheme(context: Context, themeId: String, dark: Boolean) {
         ensureInitialized(context)
         synchronized(this) {
-            val registry = ThemeRegistry.getInstance()
-            if (themeId !in loadedThemes) {
-                val path = "textmate/themes/$themeId.json"
-                val source = IThemeSource.fromInputStream(
-                    FileProviderRegistry.getInstance().tryGetInputStream(path), path, null,
-                )
-                registry.loadTheme(ThemeModel(source, themeId).apply { isDark = dark }, false)
-                loadedThemes += themeId
-            }
-            registry.setTheme(themeId)
+            if (themeId in loadedThemes) return
+            val path = "textmate/themes/$themeId.json"
+            val source = IThemeSource.fromInputStream(
+                FileProviderRegistry.getInstance().tryGetInputStream(path), path, null,
+            )
+            ThemeRegistry.getInstance().loadTheme(ThemeModel(source, themeId).apply { isDark = dark }, false)
+            loadedThemes += themeId
         }
+    }
+
+    /**
+     * Makes a loaded theme current. Editors using TextMateColorScheme repaint, so call this on the
+     * main thread.
+     */
+    fun setTheme(themeId: String) {
+        ThemeRegistry.getInstance().setTheme(themeId)
     }
 
     fun createLanguage(context: Context, language: LanguageId, tabSize: Int, insertSpaces: Boolean, autoComplete: Boolean): Language {

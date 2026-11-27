@@ -116,13 +116,15 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         runner.applyColors(colors)
-        viewModelScope.launch(Dispatchers.Default) {
+        viewModelScope.launch {
+            val theme = VsThemeId.of(settings.themeId)
             try {
-                TextMate.applyTheme(app, settings.themeId, VsThemeId.of(settings.themeId).dark)
+                withContext(Dispatchers.Default) { TextMate.loadTheme(app, theme.id, theme.dark) }
+                TextMate.setTheme(theme.id)
             } catch (e: Exception) {
                 android.util.Log.e("PocketCode", "TextMate setup failed", e)
             }
-            withContext(Dispatchers.Main) { editorReady = true }
+            editorReady = true
         }
     }
 
@@ -189,9 +191,10 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         settings.themeId = theme.id
         colors = VsColors.load(context, theme)
         runner.applyColors(colors)
-        viewModelScope.launch(Dispatchers.Default) {
+        viewModelScope.launch {
             try {
-                TextMate.applyTheme(context, theme.id, theme.dark)
+                withContext(Dispatchers.Default) { TextMate.loadTheme(context, theme.id, theme.dark) }
+                if (settings.themeId == theme.id) TextMate.setTheme(theme.id)
             } catch (e: Exception) {
                 android.util.Log.e("PocketCode", "theme change failed", e)
             }
