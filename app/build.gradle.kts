@@ -168,6 +168,7 @@ val pythonJniLibs by tasks.registering(GeneratedDirTask::class) {
     dependsOn(preparePythonRuntime)
     val pyDir = layout.buildDirectory.dir("pyruntime")
     inputs.dir(pyDir)
+    inputs.property("abis", appAbis)
     outputDir.set(layout.buildDirectory.dir("generated/pocket/jniLibs"))
     doLast {
         val out = outputDir.get().asFile
@@ -193,6 +194,7 @@ val runtimeAssets by tasks.registering(GeneratedDirTask::class) {
     inputs.dir(pyDir)
     inputs.dir(tccSrc)
     inputs.dir(stubsDir)
+    inputs.property("abis", appAbis)
     outputDir.set(layout.buildDirectory.dir("generated/pocket/assets"))
     doLast {
         val sdkDir = sdkDirProvider.get().asFile

@@ -66,5 +66,7 @@ if(NOT EXISTS "${PY_ROOT}/include/python${PY_VERSION}/Python.h")
 endif()
 add_executable(python_exe launcher/python_launcher.c)
 target_include_directories(python_exe PRIVATE "${PY_ROOT}/include/python${PY_VERSION}")
-target_link_libraries(python_exe "${PY_ROOT}/jniLibs/${ANDROID_ABI}/libpython${PY_VERSION}.so")
+# Link by name: the library itself is packaged from the Python runtime's jniLibs.
+target_link_directories(python_exe PRIVATE "${PY_ROOT}/jniLibs/${ANDROID_ABI}")
+target_link_libraries(python_exe "python${PY_VERSION}")
 pocket_executable(python_exe "pocket_python")
