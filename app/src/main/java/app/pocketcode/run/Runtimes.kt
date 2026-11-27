@@ -41,13 +41,37 @@ object Runtimes {
     // sys.executable from it, and on Android an empty sys.executable sends stdout to logcat.
 
     fun pythonCommand(context: Context, script: File, args: List<String> = emptyList()): List<String> =
-        listOf(python(context).absolutePath, script.absolutePath) + args
+        launcherPrefix(context) + listOf(python(context).absolutePath, script.absolutePath) + args
 
     fun tccCommand(context: Context, source: File, args: List<String> = emptyList()): List<String> =
-        listOf(tcc(context).absolutePath, "-B${tccDir(context).absolutePath}", "-bt", "-Wall", "-lm", "-run", source.absolutePath) + args
+        launcherPrefix(context) +
+            listOf(tcc(context).absolutePath, "-B${tccDir(context).absolutePath}", "-bt", "-Wall", "-lm", "-run", source.absolutePath) + args
 
     fun qjsCommand(context: Context, script: File, args: List<String> = emptyList()): List<String> =
-        listOf(qjs(context).absolutePath, "--std", "-I", jsPrelude(context).absolutePath, script.absolutePath) + args
+        launcherPrefix(context) + listOf(qjs(context).absolutePath, "--std", "-I", jsPrelude(context).absolutePath, script.absolutePath) + args
+
+    @Volatile
+    private var cachedLauncherPrefix: List<String>? = null
+
+    /**
+     * Normally empty. If this device refuses to execute files from nativeLibraryDir, programs are
+     * started through the dynamic linker instead ("linker64 program args"), which only needs read
+     * access to the program. Spawns a process the first time, so call it off the main thread first.
+     */
+    fun launcherPrefix(context: Context): List<String> {
+        cachedLauncherPrefix?.let { return it }
+        val prefix = try {
+            val p = ProcessBuilder(qjs(context).absolutePath, "-e", "0").redirectErrorStream(true).start()
+            p.inputStream.readBytes()
+            p.waitFor()
+            emptyList()
+        } catch (e: IOException) {
+            android.util.Log.w("PocketRun", "direct exec refused, using the dynamic linker", e)
+            listOf(if (File("/system/bin/linker64").exists()) "/system/bin/linker64" else "/system/bin/linker")
+        }
+        cachedLauncherPrefix = prefix
+        return prefix
+    }
 
     /** Environment for programs started from the editor (KEY=value strings). */
     fun environment(context: Context): Array<String> {
@@ -93,6 +117,7 @@ object Runtimes {
     private fun markCurrent(context: Context, dir: File) = File(dir, STAMP).writeText(versionKey(context))
 
     suspend fun ensurePython(context: Context, log: (String) -> Unit) = withContext(Dispatchers.IO) {
+        launcherPrefix(context)
         mutex.withLock {
             val home = pythonHome(context)
             if (isCurrent(context, home)) return@withLock
@@ -138,6 +163,7 @@ object Runtimes {
     }
 
     suspend fun ensureJavaScript(context: Context) = withContext(Dispatchers.IO) {
+        launcherPrefix(context)
         mutex.withLock {
             val prelude = jsPrelude(context)
             val dir = prelude.parentFile!!
@@ -165,6 +191,7 @@ object Runtimes {
      * way TinyCC's own build does.
      */
     suspend fun ensureTcc(context: Context, log: (String) -> Unit) = withContext(Dispatchers.IO) {
+        launcherPrefix(context)
         mutex.withLock {
             val dir = tccDir(context)
             if (isCurrent(context, dir)) return@withLock
@@ -182,7 +209,7 @@ object Runtimes {
             val separate = listOf("runmain.c", "bt-log.c")
             val tcc = tcc(context).absolutePath
             fun tccRun(vararg args: String) {
-                val cmd = listOf(tcc, "-B${dir.absolutePath}") + args
+                val cmd = launcherPrefix(context) + listOf(tcc, "-B${dir.absolutePath}") + args
                 val p = ProcessBuilder(cmd).directory(dir).redirectErrorStream(true).start()
                 val out = p.inputStream.bufferedReader().readText()
                 if (p.waitFor() != 0) throw IOException("TinyCC 준비 실패: ${args.joinToString(" ")}\n$out")
@@ -205,6 +232,7 @@ object Runtimes {
 
     /** A bin directory with short names for the bundled tools, used by the shell terminal. */
     suspend fun ensureShell(context: Context) = withContext(Dispatchers.IO) {
+        val pre = launcherPrefix(context).joinToString("") { "\"$it\" " }
         mutex.withLock {
             val bin = binDir(context)
             val rc = shellRc(context)
@@ -222,11 +250,11 @@ object Runtimes {
             rc.writeText(
                 """
                 # Pocket Code shell setup
-                tcc() { "${tcc(context).absolutePath}" -B"${tccDir(context).absolutePath}" "${'$'}@"; }
+                tcc() { $pre"${tcc(context).absolutePath}" -B"${tccDir(context).absolutePath}" "${'$'}@"; }
                 cc() { tcc "${'$'}@"; }
-                python() { "${python(context).absolutePath}" "${'$'}@"; }
-                python3() { "${python(context).absolutePath}" "${'$'}@"; }
-                qjs() { "${qjs(context).absolutePath}" --std "${'$'}@"; }
+                python() { $pre"${python(context).absolutePath}" "${'$'}@"; }
+                python3() { $pre"${python(context).absolutePath}" "${'$'}@"; }
+                qjs() { $pre"${qjs(context).absolutePath}" --std "${'$'}@"; }
                 node() { qjs "${'$'}@"; }
                 PS1='${'$'}PWD ${'$'} '
                 """.trimIndent() + "\n",
