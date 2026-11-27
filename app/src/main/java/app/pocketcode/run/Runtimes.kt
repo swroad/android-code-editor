@@ -1,0 +1,220 @@
+package app.pocketcode.run
+
+import android.content.Context
+import android.os.Build
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.util.zip.ZipInputStream
+
+/**
+ * Unpacks the bundled language runtimes from assets into the app's files directory.
+ *
+ * Executables themselves are installed by Android into nativeLibraryDir (they are packaged as
+ * lib*.so); only data files (standard library, headers, class stubs) are unpacked here.
+ */
+object Runtimes {
+    private const val STAMP = ".installed"
+    private val mutex = Mutex()
+
+    const val PYTHON_VERSION = "3.13"
+
+    fun nativeDir(context: Context) = File(context.applicationInfo.nativeLibraryDir)
+    fun python(context: Context) = File(nativeDir(context), "libpocket_python.so")
+    fun tcc(context: Context) = File(nativeDir(context), "libpocket_tcc.so")
+    fun qjs(context: Context) = File(nativeDir(context), "libpocket_qjs.so")
+
+    fun runtimeDir(context: Context) = File(context.filesDir, "runtime")
+    fun pythonHome(context: Context) = File(runtimeDir(context), "python")
+    fun tccDir(context: Context) = File(runtimeDir(context), "tcc")
+    fun javaBootJar(context: Context) = File(runtimeDir(context), "java/java-boot.jar")
+    fun jsPrelude(context: Context) = File(runtimeDir(context), "js/pocket-prelude.js")
+    fun homeDir(context: Context) = File(context.filesDir, "home").apply { mkdirs() }
+    fun tmpDir(context: Context) = File(context.cacheDir, "tmp").apply { mkdirs() }
+    fun binDir(context: Context) = File(context.filesDir, "bin")
+    fun shellRc(context: Context) = File(runtimeDir(context), "shell/pocketrc.sh")
+
+    /** Environment for programs started from the editor (KEY=value strings). */
+    fun environment(context: Context): Array<String> {
+        val env = LinkedHashMap(System.getenv())
+        val native = nativeDir(context).absolutePath
+        env["HOME"] = homeDir(context).absolutePath
+        env["TMPDIR"] = tmpDir(context).absolutePath
+        env["TERM"] = "xterm-256color"
+        env["COLORTERM"] = "truecolor"
+        env["LANG"] = "en_US.UTF-8"
+        env["PATH"] = listOf(binDir(context).absolutePath, "/system/bin", "/system/xbin", env["PATH"])
+            .filterNot { it.isNullOrEmpty() }.joinToString(":")
+        env["LD_LIBRARY_PATH"] = native
+        env["PYTHONHOME"] = pythonHome(context).absolutePath
+        env["PYTHONPYCACHEPREFIX"] = File(context.cacheDir, "pycache").absolutePath
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+        env["POCKET_NATIVE_DIR"] = native
+        return env.map { (k, v) -> "$k=$v" }.toTypedArray()
+    }
+
+    /** ABI of the installed native libraries ("arm64-v8a" or "x86_64"). */
+    fun abi(context: Context): String {
+        val dir = nativeDir(context).name
+        return when {
+            dir.contains("x86_64") -> "x86_64"
+            dir.contains("arm64") -> "arm64-v8a"
+            else -> Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "x86_64" } ?: "arm64-v8a"
+        }
+    }
+
+    private fun versionKey(context: Context): String {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        @Suppress("DEPRECATION")
+        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        return "$code-${info.lastUpdateTime}"
+    }
+
+    private fun isCurrent(context: Context, dir: File) =
+        File(dir, STAMP).let { it.exists() && it.readText() == versionKey(context) }
+
+    private fun markCurrent(context: Context, dir: File) = File(dir, STAMP).writeText(versionKey(context))
+
+    suspend fun ensurePython(context: Context, log: (String) -> Unit) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val home = pythonHome(context)
+            if (isCurrent(context, home)) return@withLock
+            log("Python $PYTHON_VERSION 표준 라이브러리를 준비하는 중... (처음 한 번만)")
+            home.deleteRecursively()
+            val lib = File(home, "lib")
+            val versioned = File(lib, "python$PYTHON_VERSION")
+            File(versioned, "site-packages").mkdirs()
+            copyAsset(context, "runtime/python-stdlib.zip", File(lib, "python${PYTHON_VERSION.replace(".", "")}.zip"))
+            val dynload = File(versioned, "lib-dynload")
+            unzipAsset(context, "runtime/python-lib-dynload-${abi(context)}.zip", dynload)
+            // Newer Android versions may require loaded native code to be read-only.
+            dynload.listFiles()?.forEach { it.setReadOnly() }
+            markCurrent(context, home)
+        }
+    }
+
+    suspend fun ensureJavaScript(context: Context) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val prelude = jsPrelude(context)
+            val dir = prelude.parentFile!!
+            if (isCurrent(context, dir)) return@withLock
+            dir.mkdirs()
+            copyAsset(context, "runtime/pocket-prelude.js", prelude)
+            markCurrent(context, dir)
+        }
+    }
+
+    suspend fun ensureJava(context: Context) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val jar = javaBootJar(context)
+            val dir = jar.parentFile!!
+            if (isCurrent(context, dir)) return@withLock
+            dir.deleteRecursively()
+            dir.mkdirs()
+            copyAsset(context, "runtime/java-boot.jar", jar)
+            markCurrent(context, dir)
+        }
+    }
+
+    /**
+     * Unpacks headers and builds TinyCC's runtime library (libtcc1.a) with TinyCC itself, the same
+     * way TinyCC's own build does.
+     */
+    suspend fun ensureTcc(context: Context, log: (String) -> Unit) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val dir = tccDir(context)
+            if (isCurrent(context, dir)) return@withLock
+            log("C 컴파일러(TinyCC)를 준비하는 중... (처음 한 번만)")
+            dir.deleteRecursively()
+            dir.mkdirs()
+            unzipAsset(context, "runtime/tcc-runtime.zip", dir)
+
+            val src = File(dir, "lib-src")
+            val obj = File(dir, "obj").apply { mkdirs() }
+            val libtcc1Sources = when (abi(context)) {
+                "x86_64" -> listOf("libtcc1.c", "stdatomic.c", "atomic.S", "builtin.c", "alloca.S", "alloca-bt.S", "va_list.c", "dsohandle.c")
+                else -> listOf("lib-arm64.c", "stdatomic.c", "atomic.S", "builtin.c", "alloca.S", "alloca-bt.S", "armflush.c", "dsohandle.c")
+            }
+            val separate = listOf("runmain.c", "bt-log.c")
+            val tcc = tcc(context).absolutePath
+            fun tccRun(vararg args: String) {
+                val cmd = listOf(tcc, "-B${dir.absolutePath}") + args
+                val p = ProcessBuilder(cmd).directory(dir).redirectErrorStream(true).start()
+                val out = p.inputStream.bufferedReader().readText()
+                if (p.waitFor() != 0) throw IOException("TinyCC 준비 실패: ${args.joinToString(" ")}\n$out")
+            }
+            for (f in libtcc1Sources + separate) {
+                tccRun("-c", File(src, f).absolutePath, "-o", File(obj, f.substringBeforeLast('.') + ".o").absolutePath)
+            }
+            tccRun("-ar", "rcs", File(dir, "libtcc1.a").absolutePath,
+                *libtcc1Sources.map { File(obj, it.substringBeforeLast('.') + ".o").absolutePath }.toTypedArray())
+            for (f in separate) {
+                val name = f.substringBeforeLast('.') + ".o"
+                File(obj, name).copyTo(File(dir, name), overwrite = true)
+            }
+            // Android has no separate libpthread/librt; empty archives satisfy -pthread and -lrt.
+            tccRun("-ar", "rcs", File(dir, "libpthread.a").absolutePath)
+            tccRun("-ar", "rcs", File(dir, "librt.a").absolutePath)
+            markCurrent(context, dir)
+        }
+    }
+
+    /** A bin directory with short names for the bundled tools, used by the shell terminal. */
+    suspend fun ensureShell(context: Context) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val bin = binDir(context)
+            val rc = shellRc(context)
+            if (isCurrent(context, bin) && rc.exists()) return@withLock
+            bin.deleteRecursively()
+            bin.mkdirs()
+            for ((name, target) in listOf("python" to python(context), "python3" to python(context), "qjs" to qjs(context))) {
+                try {
+                    android.system.Os.symlink(target.absolutePath, File(bin, name).absolutePath)
+                } catch (e: Exception) {
+                    // The shell functions in pocketrc.sh still work without the links.
+                }
+            }
+            rc.parentFile?.mkdirs()
+            rc.writeText(
+                """
+                # Pocket Code shell setup
+                tcc() { "${tcc(context).absolutePath}" -B"${tccDir(context).absolutePath}" "${'$'}@"; }
+                cc() { tcc "${'$'}@"; }
+                python() { "${python(context).absolutePath}" "${'$'}@"; }
+                python3() { "${python(context).absolutePath}" "${'$'}@"; }
+                qjs() { "${qjs(context).absolutePath}" --std "${'$'}@"; }
+                node() { qjs "${'$'}@"; }
+                PS1='${'$'}PWD ${'$'} '
+                """.trimIndent() + "\n",
+            )
+            markCurrent(context, bin)
+        }
+    }
+
+    private fun copyAsset(context: Context, asset: String, dest: File) {
+        dest.parentFile?.mkdirs()
+        context.assets.open(asset).use { input -> dest.outputStream().use { input.copyTo(it) } }
+    }
+
+    private fun unzipAsset(context: Context, asset: String, destDir: File) {
+        destDir.mkdirs()
+        val root = destDir.canonicalPath
+        ZipInputStream(context.assets.open(asset).buffered()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val out = File(destDir, entry.name)
+                if (!out.canonicalPath.startsWith(root)) throw IOException("Bad zip entry ${entry.name}")
+                if (entry.isDirectory) {
+                    out.mkdirs()
+                } else {
+                    out.parentFile?.mkdirs()
+                    out.outputStream().use { zip.copyTo(it) }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="editor_background">#1F1F1F</color>
+    <color name="vscode_blue">#0078D4</color>
+    <color name="ic_launcher_background">#1F1F1F</color>
+</resources>

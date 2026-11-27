@@ -1,0 +1,101 @@
+package app.pocketcode.editor
+
+import android.content.Context
+import io.github.rosemoe.sora.lang.EmptyLanguage
+import io.github.rosemoe.sora.lang.Language
+import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
+import io.github.rosemoe.sora.langs.textmate.registry.FileProviderRegistry
+import io.github.rosemoe.sora.langs.textmate.registry.GrammarRegistry
+import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
+import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
+import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
+import org.eclipse.tm4e.core.registry.IThemeSource
+
+/** Loads VS Code grammars and themes (bundled in assets/textmate) into Sora Editor's registries. */
+object TextMate {
+    @Volatile
+    private var initialized = false
+    private val loadedThemes = HashSet<String>()
+
+    fun ensureInitialized(context: Context) {
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(context.applicationContext.assets))
+            GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
+            initialized = true
+        }
+    }
+
+    /** Makes [themeId] the current TextMate theme. Editors using TextMateColorScheme update automatically. */
+    fun applyTheme(context: Context, themeId: String, dark: Boolean) {
+        ensureInitialized(context)
+        synchronized(this) {
+            val registry = ThemeRegistry.getInstance()
+            if (themeId !in loadedThemes) {
+                val path = "textmate/themes/$themeId.json"
+                val source = IThemeSource.fromInputStream(
+                    FileProviderRegistry.getInstance().tryGetInputStream(path), path, null,
+                )
+                registry.loadTheme(ThemeModel(source, themeId).apply { isDark = dark }, false)
+                loadedThemes += themeId
+            }
+            registry.setTheme(themeId)
+        }
+    }
+
+    fun createLanguage(context: Context, language: LanguageId, tabSize: Int, insertSpaces: Boolean, autoComplete: Boolean): Language {
+        ensureInitialized(context)
+        val scope = language.scope ?: return EmptyLanguage()
+        return try {
+            TextMateLanguage.create(scope, autoComplete).apply {
+                setTabSize(tabSize)
+                useTab(!insertSpaces)
+                Keywords.forLanguage(language)?.let { setCompleterKeywords(it) }
+            }
+        } catch (e: Exception) {
+            EmptyLanguage()
+        }
+    }
+}
+
+/** Keywords offered by the simple identifier completion. */
+private object Keywords {
+    fun forLanguage(lang: LanguageId): Array<String>? = when (lang) {
+        LanguageId.Python -> arrayOf(
+            "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del",
+            "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal",
+            "not", "or", "pass", "raise", "return", "try", "while", "with", "yield", "print", "input", "range", "len",
+            "int", "str", "float", "list", "dict", "set", "tuple", "bool", "enumerate", "zip", "open", "sorted", "sum",
+            "min", "max", "abs", "round", "isinstance", "super", "self", "__name__", "__main__",
+        )
+        LanguageId.C -> arrayOf(
+            "auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern",
+            "float", "for", "goto", "if", "inline", "int", "long", "register", "return", "short", "signed", "sizeof",
+            "static", "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while", "printf", "scanf",
+            "malloc", "free", "strlen", "strcpy", "strcmp", "include", "define", "stdio.h", "stdlib.h", "string.h", "math.h",
+        )
+        LanguageId.Java -> arrayOf(
+            "abstract", "boolean", "break", "byte", "case", "catch", "char", "class", "continue", "default", "do", "double",
+            "else", "enum", "extends", "final", "finally", "float", "for", "if", "implements", "import", "instanceof", "int",
+            "interface", "long", "new", "package", "private", "protected", "public", "record", "return", "short", "static",
+            "super", "switch", "this", "throw", "throws", "try", "var", "void", "while", "String", "System", "Scanner",
+            "println", "printf", "ArrayList", "HashMap", "List", "Map", "Integer", "Math",
+        )
+        LanguageId.JavaScript -> arrayOf(
+            "async", "await", "break", "case", "catch", "class", "const", "continue", "default", "delete", "do", "else",
+            "export", "extends", "false", "finally", "for", "function", "if", "import", "in", "instanceof", "let", "new",
+            "null", "return", "switch", "this", "throw", "true", "try", "typeof", "undefined", "var", "while", "console",
+            "log", "document", "window", "querySelector", "addEventListener", "prompt", "JSON", "Math", "Array", "Object",
+        )
+        LanguageId.Html -> arrayOf(
+            "html", "head", "body", "title", "meta", "link", "script", "style", "div", "span", "button", "input", "form",
+            "section", "header", "footer", "main", "nav", "class", "id", "href", "src",
+        )
+        LanguageId.Css -> arrayOf(
+            "display", "flex", "grid", "position", "absolute", "relative", "margin", "padding", "border", "background",
+            "color", "font-size", "font-weight", "width", "height", "justify-content", "align-items", "gap",
+        )
+        else -> null
+    }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PocketCode" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/editor_background</item>
+        <item name="android:colorBackground">@color/editor_background</item>
+        <item name="android:colorAccent">@color/vscode_blue</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

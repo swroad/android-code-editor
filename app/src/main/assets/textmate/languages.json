@@ -1,0 +1,94 @@
+{
+ "languages": [
+  {
+   "grammar": "textmate/python/MagicPython.tmLanguage.json",
+   "name": "python",
+   "scopeName": "source.python",
+   "languageConfiguration": "textmate/python/language-configuration.json"
+  },
+  {
+   "grammar": "textmate/regexp-python/MagicRegExp.tmLanguage.json",
+   "name": "regexp-python",
+   "scopeName": "source.regexp.python"
+  },
+  {
+   "grammar": "textmate/c/c.tmLanguage.json",
+   "name": "c",
+   "scopeName": "source.c",
+   "languageConfiguration": "textmate/c/language-configuration.json"
+  },
+  {
+   "grammar": "textmate/cpp/cpp.tmLanguage.json",
+   "name": "cpp",
+   "scopeName": "source.cpp",
+   "languageConfiguration": "textmate/cpp/language-configuration.json"
+  },
+  {
+   "grammar": "textmate/cpp-macro/cpp.embedded.macro.tmLanguage.json",
+   "name": "cpp-macro",
+   "scopeName": "source.cpp.embedded.macro"
+  },
+  {
+   "grammar": "textmate/java/java.tmLanguage.json",
+   "name": "java",
+   "scopeName": "source.java",
+   "languageConfiguration": "textmate/java/language-configuration.json"
+  },
+  {
+   "grammar": "textmate/javascript/JavaScript.tmLanguage.json",
+   "name": "javascript",
+   "scopeName": "source.js",
+   "languageConfiguration": "textmate/javascript/language-configuration.json"
+  },
+  {
+   "grammar": "textmate/regexp-js/Regular_Expressions_(JavaScript).tmLanguage",
+   "name": "regexp-js",
+   "scopeName": "source.js.regexp"
+  },
+  {
+   "grammar": "textmate/html/html.tmLanguage.json",
+   "name": "html",
+   "scopeName": "text.html.basic",
+   "languageConfiguration": "textmate/html/language-configuration.json",
+   "embeddedLanguages": {
+    "source.css": "css",
+    "source.js": "javascript",
+    "source.json": "json",
+    "source.python": "python"
+   }
+  },
+  {
+   "grammar": "textmate/css/css.tmLanguage.json",
+   "name": "css",
+   "scopeName": "source.css",
+   "languageConfiguration": "textmate/css/language-configuration.json"
+  },
+  {
+   "grammar": "textmate/json/JSON.tmLanguage.json",
+   "name": "json",
+   "scopeName": "source.json",
+   "languageConfiguration": "textmate/json/language-configuration.json"
+  },
+  {
+   "grammar": "textmate/markdown/markdown.tmLanguage.json",
+   "name": "markdown",
+   "scopeName": "text.html.markdown",
+   "languageConfiguration": "textmate/markdown/language-configuration.json",
+   "embeddedLanguages": {
+    "meta.embedded.block.html": "html",
+    "source.js": "javascript",
+    "source.css": "css",
+    "meta.embedded.block.python": "python",
+    "meta.embedded.block.java": "java",
+    "meta.embedded.block.c": "c",
+    "meta.embedded.block.json": "json"
+   }
+  },
+  {
+   "grammar": "textmate/shell/shell-unix-bash.tmLanguage.json",
+   "name": "shell",
+   "scopeName": "source.shell",
+   "languageConfiguration": "textmate/shell/language-configuration.json"
+  }
+ ]
+}

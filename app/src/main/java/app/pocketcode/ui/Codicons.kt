@@ -1,0 +1,111 @@
+package app.pocketcode.ui
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.pocketcode.ui.theme.CodiconFont
+import app.pocketcode.ui.theme.LocalVsColors
+
+/** Code points in VS Code's codicon font (see @vscode/codicons dist/codicon.csv). */
+object Codicon {
+    const val FILES = ''
+    const val FOLDER = ''
+    const val FOLDER_OPENED = ''
+    const val ROOT_FOLDER = ''
+    const val NEW_FILE = ''
+    const val NEW_FOLDER = ''
+    const val FILE = ''
+    const val FILE_CODE = ''
+    const val FILE_MEDIA = ''
+    const val FILE_ZIP = ''
+    const val FILE_BINARY = ''
+    const val MARKDOWN = ''
+    const val PYTHON = ''
+    const val COFFEE = ''
+    const val JSON = '\uEA8B'
+    const val GLOBE = ''
+    const val SYMBOL_COLOR = ''
+    const val TERMINAL = ''
+    const val TERMINAL_BASH = ''
+    const val PLAY = ''
+    const val DEBUG_STOP = ''
+    const val SAVE = ''
+    const val SAVE_ALL = ''
+    const val SEARCH = ''
+    const val SETTINGS_GEAR = ''
+    const val CLOSE = ''
+    const val CLOSE_ALL = ''
+    const val CHEVRON_RIGHT = ''
+    const val CHEVRON_DOWN = ''
+    const val CHEVRON_UP = ''
+    const val MENU = ''
+    const val ELLIPSIS = ''
+    const val REFRESH = ''
+    const val TRASH = ''
+    const val EDIT = ''
+    const val ADD = ''
+    const val CHECK = ''
+    const val REPLACE = ''
+    const val REPLACE_ALL = ''
+    const val REGEX = ''
+    const val CASE_SENSITIVE = ''
+    const val WHOLE_WORD = ''
+    const val ARROW_UP = ''
+    const val ARROW_DOWN = ''
+    const val ARROW_LEFT = ''
+    const val ARROW_RIGHT = ''
+    const val UNDO = ''
+    const val REDO = ''
+    const val WORD_WRAP = ''
+    const val ZOOM_IN = ''
+    const val ZOOM_OUT = ''
+    const val COPY = ''
+    const val CLIPPY = ''
+    const val CIRCLE_FILLED = ''
+    const val INFO = ''
+    const val WARNING = ''
+    const val ERROR = ''
+    const val HOME = ''
+    const val OPEN_PREVIEW = ''
+    const val HISTORY = ''
+    const val COLLAPSE_ALL = ''
+    const val CLEAR_ALL = ''
+    const val LAYOUT_PANEL = ''
+    const val KEBAB_VERTICAL = ''
+    const val STOP_CIRCLE = ''
+    const val GO_TO_FILE = ''
+    const val LINK_EXTERNAL = ''
+    const val LOCK = ''
+    const val SPARKLE = ''
+    const val KEYBOARD_TAB = ''
+    const val RECORD_KEYS = ''
+    const val SEND = ''
+}
+
+@Composable
+fun CodiconIcon(
+    icon: Char,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalVsColors.current.iconFg,
+    size: Dp = 16.dp,
+) {
+    val fontSize = with(LocalDensity.current) { size.toSp() }
+    Text(
+        text = icon.toString(),
+        modifier = modifier.size(size),
+        style = TextStyle(
+            fontFamily = CodiconFont,
+            fontSize = fontSize,
+            lineHeight = fontSize,
+            color = tint,
+            textAlign = TextAlign.Center,
+        ),
+    )
+}

@@ -1,0 +1,88 @@
+# Pocket Code
+
+안드로이드 휴대폰에서 쓰는 VS Code 스타일 코드 에디터예요. **C, Java, Python, JavaScript** 프로그램을 앱 안에서 바로 실행할 수 있고, **HTML/CSS**는 편집과 미리보기를 지원해요. Termux 같은 앱을 따로 설치하거나 설정할 필요가 없어요.
+
+## 지금 되는 것 (0.1.0)
+
+| 영역 | 내용 |
+|---|---|
+| 화면 | VS Code와 같은 구성: 탐색기, 편집기 탭, 아래쪽 터미널 패널, 파란 상태 표시줄. 큰 화면에서는 왼쪽 활동 막대와 사이드바가 항상 보이고, 휴대폰에서는 탐색기가 서랍처럼 열려요. |
+| 테마 | VS Code 기본 테마 6종(Dark Modern, Dark+, Dark 2026, Light Modern, Light+, Light 2026)을 VS Code 파일 그대로 써요. 문법 색칠도 VS Code의 TextMate 문법 파일을 그대로 써서 똑같이 보여요. 아이콘은 VS Code의 Codicons예요. |
+| 편집 | 줄 번호, 현재 줄 강조, 자동 들여쓰기, 괄호와 따옴표 자동 닫기, 간단한 자동 완성, 찾기/바꾸기(대소문자·단어·정규식), 줄로 이동, 실행 취소/다시 실행, 두 손가락 확대, 키보드 위 기호 줄 |
+| 파일 | 기기의 파일과 폴더를 열고 **원래 파일에 바로 저장**(입력 후 1초 자동 저장, 끌 수 있음). 새 파일·폴더, 이름 바꾸기, 삭제, 최근 항목, 다른 앱에서 "Pocket Code로 열기". UTF-8, CP949(한국어 윈도우), CRLF 줄바꿈을 원래대로 유지해요. |
+| 실행 | ▶ 버튼이나 F5로 실행하면 터미널 패널에 결과가 나와요. `input()`, `scanf`, `Scanner`, `prompt()` 입력은 터미널을 눌러 직접 치거나 입력 칸(한글 입력이 잘 돼요)으로 보내요. ■ 버튼이나 `^C`로 멈춰요. |
+| 터미널 | 실행 터미널과 셸 터미널(`/system/bin/sh`, 안에서 `python`, `tcc`, `qjs` 명령 사용)을 탭으로 오가요. ANSI 색을 지원해요. |
+
+## 언어별 실행 방식
+
+| 언어 | 엔진 | 방식 |
+|---|---|---|
+| Python | CPython 3.13 (Chaquopy 프로젝트의 안드로이드 빌드) | 표준 라이브러리 전체(sqlite3, ssl, json 등). 별도 프로세스로 실행돼서 Ctrl+C, `sys.exit()`가 PC와 똑같이 동작해요. |
+| C | TinyCC 0.9.28 | 파일을 메모리에서 컴파일하고 바로 실행해요(`tcc -run`). 안드로이드 표준 C 라이브러리(bionic) 헤더가 들어 있어요. 잘못된 메모리 접근 같은 오류는 줄 번호와 함께 알려 줘요. |
+| Java | ECJ(Eclipse 컴파일러) + D8 | Java 17 문법(record, switch 식, 텍스트 블록, var, 람다, 스트림). 같은 폴더의 다른 `.java` 파일도 함께 컴파일해요. 프로그램은 별도 프로세스에서 돌아서 `System.exit()`나 오류가 에디터를 멈추게 하지 않아요. |
+| JavaScript | QuickJS-ng | 최신 JavaScript(ES2023+). 입력은 `prompt()` 또는 `input()`, 파일·OS 기능은 `std`, `os` 객체로 써요. Node.js 전용 모듈(`require('fs')` 등)은 아직 없어요. |
+| HTML/CSS | WebView | ▶ 버튼이 미리보기 화면을 열어요. 같은 폴더의 CSS, JS, 이미지도 불러와요. |
+
+## 설치
+
+1. 이 저장소의 **Actions** 탭에서 가장 최근의 초록색 실행을 열어요.
+2. 아래쪽 **Artifacts**의 `pocket-code-apk`를 받아 압축을 풀어요.
+3. `release/app-release.apk`를 휴대폰에 옮겨 설치해요. "출처를 알 수 없는 앱" 설치를 허용해야 할 수 있어요.
+
+모든 빌드가 같은 개발용 키로 서명되기 때문에, 새 버전을 받으면 지우지 않고 그대로 덮어 설치하면 돼요.
+
+### 처음 실행할 때
+- 탐색기에 **"기기 파일에 바로 저장하기"** 안내가 나와요. **권한 허용**을 누르고 "모든 파일 접근"을 켜면 기기의 어떤 폴더든 열고 그 자리에서 저장·실행할 수 있어요. 허용하면 예제 파일이 `문서(Documents)/PocketCode` 폴더에 만들어져요.
+- 권한을 허용하지 않아도 앱 안의 작업 폴더와 "파일 열기"(안드로이드 파일 선택기)로 쓸 수 있어요. 이때는 파일 선택기로 연 파일을 복사본으로 실행하기 때문에, 같은 폴더의 다른 파일을 읽는 프로그램은 제대로 안 될 수 있어요.
+- Python, C는 처음 실행할 때 한 번 준비 과정(몇 초)이 있어요.
+
+## 단축키 (블루투스 키보드)
+
+| 키 | 동작 |
+|---|---|
+| F5 | 실행 |
+| Ctrl+S / Ctrl+Shift+S | 저장 / 다른 이름으로 저장 |
+| Ctrl+N, Ctrl+O | 새 파일, 파일 열기 |
+| Ctrl+F, Ctrl+H, Ctrl+G | 찾기, 바꾸기, 줄로 이동 |
+| Ctrl+W, Ctrl+Tab | 탭 닫기, 다음 탭 |
+| Ctrl+B, Ctrl+\` | 탐색기, 터미널 열기/닫기 |
+| Ctrl+= / Ctrl+- | 글꼴 크게 / 작게 |
+
+## 프로젝트 구조
+
+```
+app/                       안드로이드 앱 (Kotlin, Jetpack Compose)
+  src/main/java/app/pocketcode/
+    ui/                    화면: 탭 줄, 탐색기, 편집기, 터미널 패널, 상태 표시줄, 대화상자
+    editor/                문서 모델, 언어 정의, Sora Editor + TextMate 설정
+    files/                 실제 경로와 SAF 문서를 같은 방식으로 다루는 파일 작업
+    run/                   런타임 설치, 실행 컨트롤러, 자바 컴파일러/실행 서비스
+  src/main/cpp/            네이티브: TinyCC, QuickJS, Python 실행 파일, pty JNI
+  src/main/assets/         VS Code 문법·테마, 예제 파일, JS 보조 스크립트
+  src/androidTest/         에뮬레이터에서 각 언어를 실제로 실행해 보는 테스트
+terminal-emulator/         Termux 터미널 에뮬레이터 (Apache-2.0, 수정 내용은 MODIFICATIONS.md)
+terminal-view/             Termux 터미널 뷰 (Apache-2.0)
+third_party/tinycc/        TinyCC 소스
+third_party/quickjs-ng/    QuickJS-ng 소스
+tools/                     VS Code 문법·테마를 가져오는 스크립트
+```
+
+### 실행 파일을 넣는 방법
+안드로이드 10부터 앱은 자기 데이터 폴더의 파일을 실행할 수 없어요. 그래서 `python`, `tcc`, `qjs`를 `libpocket_*.so`라는 이름으로 APK에 넣어요. 그러면 안드로이드가 설치할 때 실행이 허용되는 `nativeLibraryDir`에 풀어 줘요. 표준 라이브러리나 헤더 같은 데이터 파일만 처음 실행할 때 앱 폴더에 풀어요.
+
+## 직접 빌드하기
+
+- Android Studio 최신 버전으로 이 폴더를 열면 돼요. 필요한 것: JDK 17 이상, Android SDK 36, NDK `29.0.14206865`, CMake `3.31.6`.
+- 명령줄: `./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`
+- 에뮬레이터 테스트: `./gradlew connectedDebugAndroidTest`
+- Python 런타임은 빌드할 때 Maven Central의 `com.chaquo.python:target`에서 받아요.
+
+## 다음에 할 일 (같이 정해요)
+- 명령 팔레트, 여러 파일 검색, 분할 편집기
+- 언어별 자동 완성·오류 표시(LSP)
+- `pip install`, Node.js 호환 모듈
+- C++ 지원, 프로그램 실행 인자 입력
+- 서명된 정식 배포
+
+## 라이선스
+제3자 구성 요소와 라이선스는 [NOTICE.md](NOTICE.md)에 있어요.
