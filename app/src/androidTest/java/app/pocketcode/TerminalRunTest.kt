@@ -101,8 +101,9 @@ class TerminalRunTest {
                     Scanner sc = new Scanner(System.in);
                     System.out.print("name? ");
                     String n = sc.nextLine();
-                    System.out.println("HELLO " + n + " pid=" + android.os.Process.myPid());
-                    new java.io.File("written.txt").getAbsolutePath();
+                    String pid = "?";
+                    try { pid = new java.io.File("/proc/self").getCanonicalFile().getName(); } catch (java.io.IOException e) { }
+                    System.out.println("HELLO " + n + " pid=" + pid);
                 }
             }
             """.trimIndent(),
