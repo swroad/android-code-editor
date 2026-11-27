@@ -143,6 +143,8 @@ class MainActivity : ComponentActivity(), PlatformActions {
         val shift = e.isShiftPressed
         when {
             e.keyCode == KeyEvent.KEYCODE_F5 -> vm.runActive()
+            e.keyCode == KeyEvent.KEYCODE_F1 || (ctrl && shift && e.keyCode == KeyEvent.KEYCODE_P) -> vm.dialog = IdeDialog.QuickPick(">")
+            ctrl && e.keyCode == KeyEvent.KEYCODE_P -> vm.dialog = IdeDialog.QuickPick("")
             ctrl && e.keyCode == KeyEvent.KEYCODE_S && shift -> vm.saveAs()
             ctrl && e.keyCode == KeyEvent.KEYCODE_S -> vm.save()
             ctrl && e.keyCode == KeyEvent.KEYCODE_N -> vm.newFileIn(null)

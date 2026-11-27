@@ -89,7 +89,11 @@ private fun MoreMenu(vm: IdeViewModel) {
             expanded = open,
             onDismiss = { open = false },
             entries = listOf(
-                MenuEntry("새 파일", Codicon.NEW_FILE, "Ctrl+N") { vm.newFileIn(null) },
+                MenuEntry("명령 팔레트...", Codicon.CHEVRON_RIGHT, "Ctrl+Shift+P") { vm.dialog = IdeDialog.QuickPick(">") },
+                MenuEntry("파일로 이동...", Codicon.GO_TO_FILE, "Ctrl+P", enabled = vm.workspace != null) {
+                    vm.dialog = IdeDialog.QuickPick("")
+                },
+                MenuEntry("새 파일", Codicon.NEW_FILE, "Ctrl+N", dividerBefore = true) { vm.newFileIn(null) },
                 MenuEntry("파일 열기...", Codicon.GO_TO_FILE, "Ctrl+O") { vm.actions?.pickFile() },
                 MenuEntry("폴더 열기...", Codicon.FOLDER_OPENED) { vm.actions?.pickFolder() },
                 MenuEntry("저장", Codicon.SAVE, "Ctrl+S", enabled = doc != null, dividerBefore = true) { vm.save() },

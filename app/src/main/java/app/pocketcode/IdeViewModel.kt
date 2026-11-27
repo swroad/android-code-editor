@@ -56,6 +56,9 @@ sealed class IdeDialog {
     data object GoToLine : IdeDialog()
     data object About : IdeDialog()
 
+    /** VS Code's quick pick: files by name, or commands when the text starts with ">". */
+    data class QuickPick(val initial: String = "") : IdeDialog()
+
     /** Pick a folder on shared storage (real paths) for Open Folder or Save As. */
     data class FolderChooser(val title: String, val start: File, val onChosen: (File) -> Unit) : IdeDialog()
 }

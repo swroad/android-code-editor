@@ -63,6 +63,7 @@ fun IdeDialogs(vm: IdeViewModel) {
         IdeDialog.GoToLine -> GoToLineDialog(vm)
         IdeDialog.About -> AboutDialog(vm)
         is IdeDialog.FolderChooser -> FolderChooserDialog(vm, d)
+        is IdeDialog.QuickPick -> QuickPickDialog(vm, d.initial)
     }
 }
 
