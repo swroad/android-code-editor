@@ -224,15 +224,13 @@ class RunController(private val context: Context, private val scope: CoroutineSc
     }
 
     private fun command(request: RunRequest): Pair<String, List<String>> {
-        val path = request.file.absolutePath
-        return when (request.kind) {
-            RunKind.Python -> Runtimes.python(context).absolutePath to listOf("python3", path) + request.args
-            RunKind.C -> Runtimes.tcc(context).absolutePath to
-                listOf("tcc", "-B${Runtimes.tccDir(context).absolutePath}", "-bt", "-Wall", "-lm", "-run", path) + request.args
-            RunKind.JavaScript -> Runtimes.qjs(context).absolutePath to
-                listOf("qjs", "--std", "-I", Runtimes.jsPrelude(context).absolutePath, path) + request.args
+        val argv = when (request.kind) {
+            RunKind.Python -> Runtimes.pythonCommand(context, request.file, request.args)
+            RunKind.C -> Runtimes.tccCommand(context, request.file, request.args)
+            RunKind.JavaScript -> Runtimes.qjsCommand(context, request.file, request.args)
             else -> error("not a terminal program: ${request.kind}")
         }
+        return argv[0] to argv
     }
 
     private fun describe(request: RunRequest): String {

@@ -64,14 +64,13 @@ class TerminalRunTest {
     @Test
     fun python_inPty_isInteractive() {
         runBlocking { Runtimes.ensurePython(context) {} }
+        val script = File(work, "pty.py")
+        script.writeText("import os, sys\nprint('TTY', os.isatty(1), bool(sys.executable))\nprint('GOT', input('name? '))\n")
+        val argv = Runtimes.pythonCommand(context, script)
         val text = runInTerminal("파이썬\r") { client ->
-            TerminalSession(
-                Runtimes.python(context).absolutePath, work.absolutePath,
-                arrayOf("python3", "-c", "import os; print('TTY', os.isatty(1)); print('GOT', input('name? '))"),
-                Runtimes.environment(context), 500, client,
-            )
+            TerminalSession(argv[0], work.absolutePath, argv.toTypedArray(), Runtimes.environment(context), 500, client)
         }
-        assertTrue(text, text.contains("TTY True"))
+        assertTrue(text, text.contains("TTY True True"))
         assertTrue(text, text.contains("GOT 파이썬"))
     }
 
@@ -80,12 +79,10 @@ class TerminalRunTest {
         runBlocking { Runtimes.ensureTcc(context) {} }
         val src = File(work, "pty.c")
         src.writeText("#include <stdio.h>\nint main(void){int n; printf(\"n? \"); fflush(stdout); scanf(\"%d\", &n); printf(\"SQ %d\\n\", n*n); return 3;}\n")
+        val argv = Runtimes.tccCommand(context, src)
         val text = runInTerminal("12\r") { client ->
-            TerminalSession(
-                Runtimes.tcc(context).absolutePath, work.absolutePath,
-                arrayOf("tcc", "-B${Runtimes.tccDir(context).absolutePath}", "-bt", "-run", src.absolutePath),
-                Runtimes.environment(context), 500, client,
-            ).also { s -> s.mExitMessageFormatter = TerminalSession.ExitMessageFormatter { code -> "\r\nEXIT=$code\r\n" } }
+            TerminalSession(argv[0], work.absolutePath, argv.toTypedArray(), Runtimes.environment(context), 500, client)
+                .also { s -> s.mExitMessageFormatter = TerminalSession.ExitMessageFormatter { code -> "\r\nEXIT=$code\r\n" } }
         }
         assertTrue(text, text.contains("SQ 144"))
         assertTrue(text, text.contains("EXIT=3"))

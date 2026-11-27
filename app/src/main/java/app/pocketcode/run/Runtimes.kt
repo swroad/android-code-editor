@@ -37,6 +37,18 @@ object Runtimes {
     fun binDir(context: Context) = File(context.filesDir, "bin")
     fun shellRc(context: Context) = File(runtimeDir(context), "shell/pocketrc.sh")
 
+    // Command lines. argv[0] must be the absolute path of the executable: CPython derives
+    // sys.executable from it, and on Android an empty sys.executable sends stdout to logcat.
+
+    fun pythonCommand(context: Context, script: File, args: List<String> = emptyList()): List<String> =
+        listOf(python(context).absolutePath, script.absolutePath) + args
+
+    fun tccCommand(context: Context, source: File, args: List<String> = emptyList()): List<String> =
+        listOf(tcc(context).absolutePath, "-B${tccDir(context).absolutePath}", "-bt", "-Wall", "-lm", "-run", source.absolutePath) + args
+
+    fun qjsCommand(context: Context, script: File, args: List<String> = emptyList()): List<String> =
+        listOf(qjs(context).absolutePath, "--std", "-I", jsPrelude(context).absolutePath, script.absolutePath) + args
+
     /** Environment for programs started from the editor (KEY=value strings). */
     fun environment(context: Context): Array<String> {
         val env = LinkedHashMap(System.getenv())

@@ -53,7 +53,7 @@ class RuntimeSmokeTest {
             print("EXE", bool(sys.executable))
             """.trimIndent(),
         )
-        val out = exec(listOf(Runtimes.python(context).absolutePath, script.absolutePath), "홍길동\n")
+        val out = exec(Runtimes.pythonCommand(context, script), "홍길동\n")
         assertEquals(out.text, 0, out.code)
         assertTrue(out.text, out.text.contains("PY_OK (3, 13) 4.0 {\"k\": \"홍길동\"}"))
         assertTrue(out.text, out.text.contains("SQL 2"))
@@ -92,10 +92,7 @@ class RuntimeSmokeTest {
             }
             """.trimIndent(),
         )
-        val out = exec(
-            listOf(Runtimes.tcc(context).absolutePath, "-B${Runtimes.tccDir(context).absolutePath}", "-bt", "-Wall", "-lm", "-run", src.absolutePath),
-            "2 40 kim\n",
-        )
+        val out = exec(Runtimes.tccCommand(context, src), "2 40 kim\n")
         assertEquals(out.text, 0, out.code)
         assertTrue(out.text, out.text.contains("C_OK kim:42 1 1.414 3"))
     }
@@ -121,7 +118,7 @@ class RuntimeSmokeTest {
             console.log("JS_OK", name, arr.join(","), new A().x, JSON.stringify({a: 1}), typeof process);
             """.trimIndent(),
         )
-        val out = exec(listOf(Runtimes.qjs(context).absolutePath, "--std", "-I", Runtimes.jsPrelude(context).absolutePath, src.absolutePath), "lee\n")
+        val out = exec(Runtimes.qjsCommand(context, src), "lee\n")
         assertEquals(out.text, 0, out.code)
         assertTrue(out.text, out.text.contains("JS_OK lee 1,2,3 1 {\"a\":1} object"))
     }
