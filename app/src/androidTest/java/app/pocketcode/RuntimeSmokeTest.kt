@@ -51,6 +51,7 @@ class RuntimeSmokeTest {
             print("PY_OK", sys.version_info[:2], math.sqrt(16), json.dumps({"k": name}, ensure_ascii=False))
             con = sqlite3.connect(":memory:"); con.execute("create table t(x)"); print("SQL", con.execute("select 1+1").fetchone()[0])
             print("EXE", bool(sys.executable))
+            ctx = ssl.create_default_context(); print("CAS", len(ctx.get_ca_certs()) > 50)
             """.trimIndent(),
         )
         val out = exec(Runtimes.pythonCommand(context, script), "홍길동\n")
@@ -58,6 +59,7 @@ class RuntimeSmokeTest {
         assertTrue(out.text, out.text.contains("PY_OK (3, 13) 4.0 {\"k\": \"홍길동\"}"))
         assertTrue(out.text, out.text.contains("SQL 2"))
         assertTrue(out.text, out.text.contains("EXE True"))
+        assertTrue(out.text, out.text.contains("CAS True"))
     }
 
     @Test

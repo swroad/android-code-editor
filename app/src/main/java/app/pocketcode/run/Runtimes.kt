@@ -65,6 +65,7 @@ object Runtimes {
         env["PYTHONPYCACHEPREFIX"] = File(context.cacheDir, "pycache").absolutePath
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUTF8"] = "1"
+        caBundle(context).takeIf { it.exists() }?.let { env["SSL_CERT_FILE"] = it.absolutePath }
         env["POCKET_NATIVE_DIR"] = native
         return env.map { (k, v) -> "$k=$v" }.toTypedArray()
     }
@@ -105,7 +106,34 @@ object Runtimes {
             unzipAsset(context, "runtime/python-lib-dynload-${abi(context)}.zip", dynload)
             // Newer Android versions may require loaded native code to be read-only.
             dynload.listFiles()?.forEach { it.setReadOnly() }
+            writeCaBundle(caBundle(context))
             markCurrent(context, home)
+        }
+    }
+
+    /** PEM bundle of the system's trusted CAs, for OpenSSL (Python's ssl module). */
+    fun caBundle(context: Context) = File(pythonHome(context), "cacert.pem")
+
+    /**
+     * Android names its CA files with OpenSSL's old subject hash, which OpenSSL no longer looks
+     * up, so SSL_CERT_DIR cannot point at them. Concatenate them into one file instead.
+     */
+    private fun writeCaBundle(target: File) {
+        val dirs = listOf("/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts")
+        val dir = dirs.map { File(it) }.firstOrNull { it.isDirectory && !it.list().isNullOrEmpty() } ?: return
+        try {
+            target.bufferedWriter().use { out ->
+                for (f in dir.listFiles().orEmpty().sortedBy { it.name }) {
+                    val text = try { f.readText() } catch (e: Exception) { continue }
+                    val start = text.indexOf("-----BEGIN CERTIFICATE-----")
+                    val end = text.indexOf("-----END CERTIFICATE-----")
+                    if (start < 0 || end < 0) continue
+                    out.write(text, start, end + "-----END CERTIFICATE-----".length - start)
+                    out.write("\n")
+                }
+            }
+        } catch (e: Exception) {
+            target.delete()
         }
     }
 
