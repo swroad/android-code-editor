@@ -17,7 +17,6 @@ import app.pocketcode.editor.EditorFactory
 import app.pocketcode.editor.LanguageId
 import app.pocketcode.editor.RunKind
 import app.pocketcode.editor.TextMate
-import app.pocketcode.files.DecodedText
 import app.pocketcode.files.FileOps
 import app.pocketcode.files.FsEntry
 import app.pocketcode.files.Samples
@@ -154,6 +153,9 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun restoreSession() {
+        // Read the saved tabs before anything can overwrite them.
+        val tabs = settings.openTabs
+        val wantedActive = settings.activeTab
         viewModelScope.launch {
             val rootKey = settings.workspaceRoot
             val root = if (rootKey.isNotEmpty()) withContext(Dispatchers.IO) { FileOps.fromKey(context, rootKey) } else null
@@ -162,12 +164,16 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 installSamplesAndOpen(StorageAccess.defaultWorkspace(context))
             }
-            val tabs = settings.openTabs
             for (key in tabs) {
                 val entry = withContext(Dispatchers.IO) { FileOps.fromKey(context, key) } ?: continue
-                openEntry(entry, activate = false)
+                if (docs.any { it.key == entry.key }) continue
+                loadDocument(entry).getOrNull()?.let { doc -> if (docs.none { it.key == doc.key }) docs += doc }
             }
-            if (docs.isNotEmpty()) activeIndex = settings.activeTab.coerceIn(0, docs.lastIndex)
+            // Keep a tab the user picked while the session was being restored.
+            if (docs.isNotEmpty() && (!userSelected || activeIndex !in docs.indices)) {
+                activeIndex = if (userSelected) 0 else wantedActive.coerceIn(0, docs.lastIndex)
+            }
+            persistTabs()
         }
     }
 
@@ -355,6 +361,17 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ documents
 
+    /** Set once the user picks or opens a tab, so restoring the last session does not override it. */
+    private var userSelected = false
+
+    private suspend fun loadDocument(entry: FsEntry): Result<EditorDocument> = withContext(Dispatchers.IO) {
+        runCatching {
+            val decoded = TextCodec.decode(FileOps.readBytes(context, entry))
+            val writable = FileOps.canWrite(context, entry)
+            EditorDocument(entry, entry.name, decoded.text, decoded.charset, decoded.bom, decoded.crlf, readOnly = !writable)
+        }
+    }
+
     fun openEntry(entry: FsEntry, activate: Boolean = true) {
         if (entry.isDirectory) {
             setWorkspace(entry)
@@ -362,23 +379,24 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         }
         docs.indexOfFirst { it.key == entry.key }.takeIf { it >= 0 }?.let {
             if (activate) select(it)
+            if (runWhenOpened == entry.key) {
+                runWhenOpened = null
+                runActive()
+            }
             return
         }
         viewModelScope.launch {
-            val loaded: Result<Pair<DecodedText, Boolean>> = withContext(Dispatchers.IO) {
-                runCatching {
-                    val decoded = TextCodec.decode(FileOps.readBytes(context, entry))
-                    decoded to FileOps.canWrite(context, entry)
+            loadDocument(entry).onSuccess { doc ->
+                val existing = docs.indexOfFirst { it.key == entry.key }
+                if (existing >= 0) {
+                    if (activate) select(existing)
+                } else {
+                    docs += doc
+                    if (activate || activeIndex < 0) select(docs.lastIndex)
+                    settings.pushRecentFile(entry.key)
+                    persistTabs()
+                    if (doc.readOnly) message("'${entry.name}'은(는) 읽기 전용으로 열렸어요.")
                 }
-            }
-            loaded.onSuccess { (text, writable) ->
-                if (docs.any { it.key == entry.key }) return@onSuccess
-                val doc = EditorDocument(entry, entry.name, text.text, text.charset, text.bom, text.crlf, readOnly = !writable)
-                docs += doc
-                if (activate || activeIndex < 0) select(docs.lastIndex)
-                settings.pushRecentFile(entry.key)
-                persistTabs()
-                if (!writable) message("'${entry.name}'은(는) 읽기 전용으로 열렸어요.")
                 if (runWhenOpened == entry.key) {
                     runWhenOpened = null
                     runActive()
@@ -449,6 +467,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun select(index: Int) {
         if (index !in docs.indices) return
+        userSelected = true
         activeIndex = index
         findOpen = false
         persistTabs()
