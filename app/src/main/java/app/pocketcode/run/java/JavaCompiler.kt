@@ -15,7 +15,6 @@ import org.eclipse.jdt.internal.compiler.Compiler
 import org.eclipse.jdt.internal.compiler.DefaultErrorHandlingPolicies
 import org.eclipse.jdt.internal.compiler.ICompilerRequestor
 import org.eclipse.jdt.internal.compiler.batch.CompilationUnit
-import org.eclipse.jdt.internal.compiler.batch.FileSystem
 import org.eclipse.jdt.internal.compiler.classfmt.ClassFileReader
 import org.eclipse.jdt.internal.compiler.env.ICompilationUnit
 import org.eclipse.jdt.internal.compiler.impl.CompilerOptions
@@ -47,7 +46,13 @@ object JavaCompiler {
      * @param outDir where classes.dex is written
      * @param log receives human readable diagnostics (with ANSI colors)
      */
-    fun compile(mainSource: File, bootJar: File, outDir: File, log: PrintStream): Result {
+    fun compile(
+        mainSource: File,
+        bootJar: File,
+        outDir: File,
+        log: PrintStream,
+        minApi: Int = Build.VERSION.SDK_INT,
+    ): Result {
         val mainText = mainSource.readText()
         val pkg = packageRegex.find(stripComments(mainText))?.groupValues?.get(1)
         val sourceRoot = sourceRootFor(mainSource, pkg)
@@ -86,7 +91,10 @@ object JavaCompiler {
             }
         }
 
-        val environment = FileSystem(arrayOf(bootJar.absolutePath), null, "UTF-8")
+        val sourcePackages = sources.mapNotNull { f ->
+            packageRegex.find(stripComments(f.readText()))?.groupValues?.get(1)?.replace('.', '/')
+        }
+        val environment = BootJarEnvironment(bootJar, sourcePackages)
         try {
             val units: Array<ICompilationUnit> = sources.map { f ->
                 CompilationUnit(f.readText().toCharArray(), f.absolutePath, "UTF-8")
@@ -100,7 +108,7 @@ object JavaCompiler {
             )
             compiler.compile(units)
         } finally {
-            environment.cleanup()
+            environment.close()
         }
 
         if (errors > 0) {
@@ -132,7 +140,7 @@ object JavaCompiler {
         })
         for (bytes in classFiles.values) builder.addClassProgramData(bytes, Origin.unknown())
         builder.addLibraryFiles(bootJar.toPath())
-            .setMinApiLevel(Build.VERSION.SDK_INT)
+            .setMinApiLevel(minApi)
             .setMode(CompilationMode.DEBUG)
             .setOutput(outDir.toPath(), OutputMode.DexIndexed)
         D8.run(builder.build())

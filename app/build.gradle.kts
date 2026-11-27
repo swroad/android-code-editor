@@ -227,7 +227,8 @@ val runtimeAssets by tasks.registering(GeneratedDirTask::class) {
             into(tccStage.resolve("lib-src"))
         }
         val skipTop = setOf(
-            "c++", "EGL", "GLES", "GLES2", "GLES3", "KHR", "OMXAL", "SLES", "aaudio", "amidi", "android",
+            // android/ stays: libc headers include android/api-level.h and android/versioning.h.
+            "c++", "EGL", "GLES", "GLES2", "GLES3", "KHR", "OMXAL", "SLES", "aaudio", "amidi",
             "camera", "media", "vulkan", "rdma", "scsi", "sound", "drm", "mtd", "misc", "video", "xen",
             "i686-linux-android", "arm-linux-androideabi", "riscv64-linux-android", "jni.h", "libunwind.h",
             "__libunwind_config.h", "unwind.h",
@@ -282,6 +283,11 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(runtimeAssets, GeneratedDirTask::outputDir)
         variant.sources.jniLibs?.addGeneratedSourceDirectory(pythonJniLibs, GeneratedDirTask::outputDir)
     }
+}
+
+// JavaCompilerTest compiles against the generated java-boot.jar.
+tasks.withType<Test>().configureEach {
+    dependsOn(runtimeAssets)
 }
 
 // The native build links the Python launcher against libpython, so unpack it first.
