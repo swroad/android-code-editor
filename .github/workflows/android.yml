@@ -71,7 +71,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build test APKs
-        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+        run: ./gradlew --no-daemon -Ppocket.abis=x86_64 assembleDebug assembleDebugAndroidTest
 
       - name: Run instrumented tests on an emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -81,7 +81,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew --no-daemon connectedDebugAndroidTest
+          script: ./gradlew --no-daemon -Ppocket.abis=x86_64 connectedDebugAndroidTest
 
       - name: Upload test reports
         if: always()

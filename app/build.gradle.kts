@@ -8,7 +8,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val appAbis = listOf("arm64-v8a", "x86_64")
+// ABIs to build. CI's emulator job passes -Ppocket.abis=x86_64 to skip the arm64 native build.
+val appAbis = providers.gradleProperty("pocket.abis").orNull
+    ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+    ?: listOf("arm64-v8a", "x86_64")
 val pythonVersion = "3.13"
 val ndkVersionUsed = "29.0.14206865"
 
