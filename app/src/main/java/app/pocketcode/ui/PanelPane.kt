@@ -1,7 +1,6 @@
 package app.pocketcode.ui
 
 import android.content.Context
-import android.graphics.Typeface
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
@@ -158,7 +157,7 @@ private fun TerminalHost(vm: IdeViewModel) {
         factory = { ctx ->
             TerminalView(ctx, null).apply {
                 setTerminalViewClient(ViewClient(ctx, this, vm))
-                setTypeface(Typeface.MONOSPACE)
+                // setTextSize creates the renderer (monospace); setTypeface would fail before it.
                 setTextSize(fontPx)
                 tag = fontPx
                 isFocusable = true

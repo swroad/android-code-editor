@@ -139,6 +139,9 @@ private fun ActivityBar(vm: IdeViewModel) {
 private fun Workbench(vm: IdeViewModel, showExplorerButton: Boolean, modifier: Modifier) {
     val colors = LocalVsColors.current
     val density = LocalDensity.current
+    BackHandler(enabled = vm.findOpen || vm.panelMaximized) {
+        if (vm.findOpen) vm.findOpen = false else vm.panelMaximized = false
+    }
     Column(modifier.background(colors.editorBg)) {
         TitleBar(vm, showExplorerButton) { vm.explorerOpen = !vm.explorerOpen }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
