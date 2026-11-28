@@ -216,6 +216,10 @@ private fun SettingsDialog(vm: IdeViewModel) {
                 SwitchSetting("자동 완성", s.autoComplete) { s.autoComplete = it; vm.applyEditorSettings() }
                 SwitchSetting("두 손가락으로 확대/축소", s.pinchZoom) { s.pinchZoom = it; vm.applyEditorSettings() }
                 SwitchSetting("키보드 위 기호 줄", s.symbolBar) { s.symbolBar = it }
+                SwitchSetting("볼륨 버튼으로 커서 이동 (+ 오른쪽, − 왼쪽)", s.volumeKeysMoveCursor) { s.volumeKeysMoveCursor = it }
+                if (s.volumeKeysMoveCursor) {
+                    SwitchSetting("볼륨 버튼 방향 반대로", s.volumeKeysReversed) { s.volumeKeysReversed = it }
+                }
                 SettingHeader("파일")
                 SwitchSetting("자동 저장 (입력 후 1초)", s.autoSave) { s.autoSave = it }
                 SettingHeader("터미널")

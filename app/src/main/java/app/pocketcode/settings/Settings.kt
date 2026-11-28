@@ -25,6 +25,9 @@ class Settings(context: Context) {
     var autoComplete by boolPref("autoComplete", true)
     var pinchZoom by boolPref("pinchZoom", true)
     var keepScreenOn by boolPref("keepScreenOn", false)
+    /** Volume keys move the editor cursor left/right (volume up = right). */
+    var volumeKeysMoveCursor by boolPref("volumeKeysMoveCursor", true)
+    var volumeKeysReversed by boolPref("volumeKeysReversed", false)
     var storagePromptDismissed by boolPref("storagePromptDismissed", false)
     var samplesCreated by boolPref("samplesCreated", false)
 

@@ -73,6 +73,20 @@ def load_jsonc(path):
     return json.loads(cleaned)
 
 
+def pair_open(pair):
+    return pair[0] if isinstance(pair, list) else pair.get("open")
+
+
+def fix_language_configuration(cfg):
+    """Sora Editor stores autoClosingPairs and surroundingPairs under the same key (the opening
+    text), so a surrounding pair replaces the auto-closing pair with the same opening and brackets
+    are then only closed when text is selected. Keep only surrounding pairs that do not collide."""
+    closing = {pair_open(p) for p in cfg.get("autoClosingPairs", [])}
+    if "surroundingPairs" in cfg:
+        cfg["surroundingPairs"] = [p for p in cfg["surroundingPairs"] if pair_open(p) not in closing]
+    return cfg
+
+
 def flatten_theme(path):
     data = load_jsonc(path)
     base = {"colors": {}, "tokenColors": [], "semanticTokenColors": {}}
@@ -101,7 +115,7 @@ def main():
         shutil.copy(src, os.path.join(lang_dir, dst_name))
         entry = {"grammar": f"textmate/{lang_id}/{dst_name}", "name": lang_id, "scopeName": scope}
         if config:
-            cfg = load_jsonc(os.path.join(ext, config))
+            cfg = fix_language_configuration(load_jsonc(os.path.join(ext, config)))
             with open(os.path.join(lang_dir, "language-configuration.json"), "w", encoding="utf-8") as f:
                 json.dump(cfg, f, ensure_ascii=False, indent=1)
             entry["languageConfiguration"] = f"textmate/{lang_id}/language-configuration.json"
@@ -121,6 +135,9 @@ def main():
             theme["type"] = "light" if out_id.startswith("light") else "dark"
         with open(os.path.join(theme_dir, out_id + ".json"), "w", encoding="utf-8") as f:
             json.dump(theme, f, ensure_ascii=False, indent=1)
+    license_file = os.path.join(sys.argv[1], "LICENSE.txt")
+    if os.path.exists(license_file):
+        shutil.copy(license_file, os.path.join(OUT, "LICENSE-vscode.txt"))
     print("imported", len(entries), "grammars and", len(THEMES), "themes into", OUT)
 
 

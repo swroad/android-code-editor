@@ -61,28 +61,7 @@
    ]
   }
  ],
- "surroundingPairs": [
-  [
-   "{",
-   "}"
-  ],
-  [
-   "[",
-   "]"
-  ],
-  [
-   "(",
-   ")"
-  ],
-  [
-   "\"",
-   "\""
-  ],
-  [
-   "'",
-   "'"
-  ]
- ],
+ "surroundingPairs": [],
  "folding": {
   "markers": {
    "start": "^\\s*\\/\\*\\s*#region\\b\\s*(?<label>.*?)\\s*\\*\\/",

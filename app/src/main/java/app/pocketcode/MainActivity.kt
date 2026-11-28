@@ -134,8 +134,29 @@ class MainActivity : ComponentActivity(), PlatformActions {
     // ---------------------------------------------------------------- keyboard shortcuts
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (handleVolumeKey(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN && handleShortcut(event)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * Volume up/down move the editor cursor right/left (repeating while held) whenever an editor
+     * is on screen and the terminal does not have the focus. Otherwise the keys change the volume.
+     */
+    private fun handleVolumeKey(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false
+        if (!vm.settings.volumeKeysMoveCursor || vm.dialog != null || vm.panelMaximized) return false
+        val editor = vm.activeDoc?.editor ?: return false
+        if (!editor.isShown || currentFocus is com.termux.view.TerminalView) return false
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val right = (code == KeyEvent.KEYCODE_VOLUME_UP) != vm.settings.volumeKeysReversed
+            val arrow = if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+            editor.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, arrow))
+            editor.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, arrow))
+        }
+        // Consume both down and up so the system volume does not change.
+        return true
     }
 
     private fun handleShortcut(e: KeyEvent): Boolean {

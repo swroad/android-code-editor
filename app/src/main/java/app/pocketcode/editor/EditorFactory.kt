@@ -5,7 +5,6 @@ import android.graphics.Typeface
 import app.pocketcode.settings.Settings
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
-import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
 import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.widget.CodeEditor
 
@@ -14,8 +13,8 @@ object EditorFactory {
 
     fun create(context: Context, doc: EditorDocument, settings: Settings, onEdit: (EditorDocument) -> Unit): CodeEditor {
         TextMate.ensureInitialized(context)
-        val editor = CodeEditor(context)
-        editor.colorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
+        val editor = PocketCodeEditor(context)
+        editor.colorScheme = PocketColorScheme(ThemeRegistry.getInstance())
         editor.typefaceText = Typeface.MONOSPACE
         editor.typefaceLineNumber = Typeface.MONOSPACE
         editor.setText(doc.content, true, null)
