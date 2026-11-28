@@ -101,9 +101,10 @@ class EditorBehaviorTest {
     @Test
     fun matchingBracketsAreNotDrawnBold() {
         val e = newEditor("t.py", "x = (1)\n") as PocketCodeEditor
-        val w = 600
-        val h = 200
+        val w = 800
+        val h = 300
         onMain {
+            e.setTextSize(28f) // big glyphs, so the inside of the box has plenty of pixels to compare
             e.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
             e.layout(0, 0, w, h)
             e.isCursorAnimationEnabled = false
@@ -131,9 +132,11 @@ class EditorBehaviorTest {
         val right = onMain { e.measureTextRegionOffset() - e.offsetX + layout.getCharLayoutOffset(0, 5)[1] }.toInt()
         val top = onMain { e.getRowTop(0) - e.offsetY }
         val bottom = onMain { e.getRowBottom(0) - e.offsetY }
+        // Only the inside of the box: its border is drawn in a light gray (#888888) and would count as ink.
+        val inset = kotlin.math.ceil(onMain { e.dpUnit }).toInt() + 1
         fun inkPixels(b: Bitmap): Int {
             var n = 0
-            for (x in left until right - 2) for (y in top until bottom) {
+            for (x in left + inset until right - inset) for (y in top + inset until bottom - inset) {
                 val c = b.getPixel(x, y)
                 // Light pixels are the glyph; the dark theme's background and the box stay dark.
                 if (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c) > 110) n++
