@@ -26,6 +26,7 @@ object EditorFactory {
         editor.setInterceptParentHorizontalScrollIfNeeded(true)
         editor.props.apply {
             symbolPairAutoCompletion = true
+            boldMatchingDelimiters = false
             autoIndent = true
             deleteEmptyLineFast = false
             stickyScroll = true

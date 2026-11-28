@@ -36,8 +36,9 @@ class UiFlowTest {
         onMain { vm.runner.activeTab?.session?.emulator?.screen?.transcriptText ?: "" }
 
     private fun runSample(vm: IdeViewModel, name: String) {
-        waitUntil("sample workspace") { onMain { vm.workspace?.let { vm.children[it.key] } != null } }
-        val entry = onMain { vm.children[vm.workspace!!.key]!!.first { it.name == name } }
+        // The examples folder is unfolded when the app's own folder opens.
+        waitUntil("sample $name in the explorer") { onMain { vm.children.values.flatten().any { it.name == name } } }
+        val entry = onMain { vm.children.values.flatten().first { it.name == name } }
         onMain { vm.openEntry(entry) }
         waitUntil("editor for $name") { onMain { vm.activeDoc?.name == name && vm.activeDoc?.editor != null } }
         onMain { vm.runActive() }

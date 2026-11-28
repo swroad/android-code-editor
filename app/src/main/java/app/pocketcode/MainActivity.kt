@@ -140,8 +140,9 @@ class MainActivity : ComponentActivity(), PlatformActions {
     }
 
     /**
-     * Volume up/down move the editor cursor right/left (repeating while held) whenever an editor
-     * is on screen and the terminal does not have the focus. Otherwise the keys change the volume.
+     * Volume down/up move the editor cursor forward/back (right/left, repeating while held) whenever
+     * an editor is on screen and the terminal does not have the focus. Otherwise the keys change the
+     * volume.
      */
     private fun handleVolumeKey(event: KeyEvent): Boolean {
         val code = event.keyCode
@@ -150,7 +151,7 @@ class MainActivity : ComponentActivity(), PlatformActions {
         val editor = vm.activeDoc?.editor ?: return false
         if (!editor.isShown || currentFocus is com.termux.view.TerminalView) return false
         if (event.action == KeyEvent.ACTION_DOWN) {
-            val right = (code == KeyEvent.KEYCODE_VOLUME_UP) != vm.settings.volumeKeysReversed
+            val right = (code == KeyEvent.KEYCODE_VOLUME_DOWN) != vm.settings.volumeKeysReversed
             val arrow = if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
             editor.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, arrow))
             editor.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, arrow))

@@ -25,11 +25,14 @@ class Settings(context: Context) {
     var autoComplete by boolPref("autoComplete", true)
     var pinchZoom by boolPref("pinchZoom", true)
     var keepScreenOn by boolPref("keepScreenOn", false)
-    /** Volume keys move the editor cursor left/right (volume up = right). */
+    /** Volume keys move the editor cursor (volume down = forward/right, volume up = back/left). */
     var volumeKeysMoveCursor by boolPref("volumeKeysMoveCursor", true)
     var volumeKeysReversed by boolPref("volumeKeysReversed", false)
     var storagePromptDismissed by boolPref("storagePromptDismissed", false)
-    var samplesCreated by boolPref("samplesCreated", false)
+    /** The workspace root the examples were last copied into (see Workspace.prepare). */
+    var samplesInstalledAt by pref("samplesInstalledAt", "")
+    /** "auto" (switch between editor and terminal on phones, split on tablets), "split" or "switch". */
+    var layoutMode by pref("layoutMode", LAYOUT_AUTO)
 
     /** Most recent first. Entries are document keys (see DocKey). */
     var recentFiles by listPref("recentFiles")
@@ -38,12 +41,27 @@ class Settings(context: Context) {
     var activeTab by intPref("activeTab", 0)
     var workspaceRoot by pref("workspaceRoot", "")
 
+    /** Rewrites stored file keys after files moved (see Workspace.Prepared.remap). */
+    fun remapKeys(map: (String) -> String?) {
+        fun List<String>.mapped() = mapNotNull(map).distinct()
+        recentFiles = recentFiles.mapped()
+        recentFolders = recentFolders.mapped()
+        openTabs = openTabs.mapped()
+        if (workspaceRoot.isNotEmpty()) workspaceRoot = map(workspaceRoot) ?: ""
+    }
+
     fun pushRecentFile(key: String) {
         recentFiles = (listOf(key) + recentFiles.filter { it != key }).take(15)
     }
 
     fun pushRecentFolder(key: String) {
         recentFolders = (listOf(key) + recentFolders.filter { it != key }).take(10)
+    }
+
+    companion object {
+        const val LAYOUT_AUTO = "auto"
+        const val LAYOUT_SPLIT = "split"
+        const val LAYOUT_SWITCH = "switch"
     }
 
     // --- property helpers ---

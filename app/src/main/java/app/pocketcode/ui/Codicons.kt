@@ -6,8 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import app.pocketcode.editor.FileIcon
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pocketcode.ui.theme.CodiconFont
@@ -66,6 +73,8 @@ object Codicon {
     const val WORD_WRAP = ''
     const val ZOOM_IN = ''
     const val ZOOM_OUT = ''
+    const val MOVE = '\uEB22'
+    const val CODE = '\uEAC4'
     const val COPY = ''
     const val CLIPPY = ''
     const val CIRCLE_FILLED = ''
@@ -108,4 +117,38 @@ fun CodiconIcon(
             textAlign = TextAlign.Center,
         ),
     )
+}
+
+/** A file icon: the codicon glyph, or its short label ("C", "JS") drawn in the same box. */
+@Composable
+fun FileIconView(icon: FileIcon, size: Dp = 15.dp, modifier: Modifier = Modifier) {
+    val label = icon.label
+    if (label == null) {
+        CodiconIcon(icon.glyph, modifier, tint = icon.color, size = size)
+        return
+    }
+    // Sized from dp, not sp, so the label always fits the icon box whatever the system font size.
+    val scale = when (label.length) {
+        1 -> 1.0f
+        2 -> 0.74f
+        else -> 0.58f
+    }
+    val fontSize = with(LocalDensity.current) { (size * scale).toSp() }
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Text(
+            text = label,
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Bold,
+                fontSize = fontSize,
+                lineHeight = fontSize,
+                letterSpacing = if (label.length > 1) (-0.04).sp * fontSize.value else 0.sp,
+                color = icon.color,
+                textAlign = TextAlign.Center,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+    }
 }

@@ -52,9 +52,12 @@ import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 
-/** The bottom panel with the integrated terminal. */
+/**
+ * The panel with the integrated terminal. [compact] is the full-screen terminal of the switched
+ * phone layout: no maximize button, and closing goes back to the editor.
+ */
 @Composable
-fun PanelPane(vm: IdeViewModel, modifier: Modifier = Modifier) {
+fun PanelPane(vm: IdeViewModel, modifier: Modifier = Modifier, compact: Boolean = false) {
     val colors = LocalVsColors.current
     val runner = vm.runner
     Column(modifier.fillMaxSize().background(colors.panelBg)) {
@@ -87,13 +90,20 @@ fun PanelPane(vm: IdeViewModel, modifier: Modifier = Modifier) {
             }
             ToolButton(Codicon.ADD, "새 셸 터미널", { runner.newShell() }, size = 32.dp)
             ToolButton(Codicon.CLEAR_ALL, "터미널 지우기", { runner.clear() }, size = 32.dp, enabled = active != null)
+            if (!compact) {
+                ToolButton(
+                    if (vm.panelMaximized) Codicon.CHEVRON_DOWN else Codicon.CHEVRON_UP,
+                    if (vm.panelMaximized) "패널 크기 복원" else "패널 최대화",
+                    { vm.panelMaximized = !vm.panelMaximized },
+                    size = 32.dp,
+                )
+            }
             ToolButton(
-                if (vm.panelMaximized) Codicon.CHEVRON_DOWN else Codicon.CHEVRON_UP,
-                if (vm.panelMaximized) "패널 크기 복원" else "패널 최대화",
-                { vm.panelMaximized = !vm.panelMaximized },
+                Codicon.CLOSE,
+                if (compact) "편집기로 돌아가기" else "패널 닫기",
+                { vm.panelOpen = false; vm.panelMaximized = false },
                 size = 32.dp,
             )
-            ToolButton(Codicon.CLOSE, "패널 닫기", { vm.panelOpen = false; vm.panelMaximized = false }, size = 32.dp)
         }
         runner.preparing?.let { msg ->
             LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.focusBorder, trackColor = colors.panelBg)

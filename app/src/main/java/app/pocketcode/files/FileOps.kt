@@ -173,6 +173,104 @@ object FileOps {
         }
     }
 
+    /** True if [dir] already has a child called [name]. */
+    fun exists(context: Context, dir: FsEntry, name: String): Boolean = when (dir) {
+        is FsEntry.Local -> File(dir.file, name).exists()
+        is FsEntry.Saf -> list(context, dir).any { it.name == name }
+    }
+
+    /** "hello.py" becomes "hello - 복사본.py", then "hello - 복사본 (2).py" and so on. */
+    fun copyName(context: Context, dir: FsEntry, name: String): String {
+        if (!exists(context, dir, name)) return name
+        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        val base = name.substring(0, dot)
+        val ext = name.substring(dot)
+        var candidate = "$base - 복사본$ext"
+        var n = 2
+        while (exists(context, dir, candidate)) candidate = "$base - 복사본 (${n++})$ext"
+        return candidate
+    }
+
+    /** True if [inner] is [outer] or somewhere inside it (both real paths). */
+    fun isSameOrInside(inner: File, outer: File): Boolean {
+        val a = inner.absolutePath
+        val b = outer.absolutePath
+        return a == b || a.startsWith("$b/")
+    }
+
+    /**
+     * Moves [entry] into [targetDir] and returns it at its new place.
+     * [sourceParent] is the folder it is in now; SAF needs it to move without copying.
+     */
+    fun move(context: Context, entry: FsEntry, sourceParent: FsEntry?, targetDir: FsEntry): FsEntry {
+        if (!targetDir.isDirectory) throw IOException("폴더로만 옮길 수 있어요.")
+        if (sourceParent != null && sourceParent == targetDir) return entry
+        if (entry is FsEntry.Local && targetDir is FsEntry.Local && entry.file.parentFile?.absolutePath == targetDir.file.absolutePath) {
+            return entry
+        }
+        if (exists(context, targetDir, entry.name)) throw IOException("'${entry.name}'이(가) 옮길 폴더에 이미 있어요.")
+        if (entry is FsEntry.Local && targetDir is FsEntry.Local) {
+            val target = File(targetDir.file, entry.name)
+            if (entry.isDirectory && isSameOrInside(targetDir.file, entry.file)) {
+                throw IOException("폴더를 그 폴더 자신의 안으로 옮길 수 없어요.")
+            }
+            if (entry.file.renameTo(target)) return FsEntry.Local(target)
+            // Different storage volumes: copy, then remove the original.
+            entry.file.copyRecursively(target, overwrite = false)
+            if (!entry.file.deleteRecursively()) throw IOException("복사는 했지만 원래 파일을 지우지 못했어요.")
+            return FsEntry.Local(target)
+        }
+        if (entry is FsEntry.Saf && targetDir is FsEntry.Saf && sourceParent is FsEntry.Saf &&
+            entry.uri.authority == targetDir.uri.authority
+        ) {
+            try {
+                val uri = DocumentsContract.moveDocument(context.contentResolver, entry.uri, sourceParent.uri, targetDir.uri)
+                if (uri != null) return FsEntry.Saf(uri, queryName(context, uri) ?: entry.name, entry.isDirectory, targetDir.treeUri)
+            } catch (e: Exception) {
+                // Not every provider can move documents; fall back to copy and delete.
+            }
+        }
+        val copied = copy(context, entry, targetDir, entry.name)
+        try {
+            delete(context, entry)
+        } catch (e: Exception) {
+            throw IOException("복사는 했지만 원래 파일을 지우지 못했어요.", e)
+        }
+        return copied
+    }
+
+    /** Copies [entry] (a file or a whole folder) into [targetDir] as [name]. */
+    fun copy(context: Context, entry: FsEntry, targetDir: FsEntry, name: String): FsEntry {
+        if (!targetDir.isDirectory) throw IOException("폴더에만 붙여넣을 수 있어요.")
+        if (entry is FsEntry.Local && targetDir is FsEntry.Local) {
+            val target = File(targetDir.file, name)
+            if (target.exists()) throw IOException("'$name'이(가) 이미 있어요.")
+            if (entry.isDirectory && isSameOrInside(targetDir.file, entry.file)) {
+                throw IOException("폴더를 그 폴더 자신의 안으로 복사할 수 없어요.")
+            }
+            entry.file.copyRecursively(target, overwrite = false)
+            return FsEntry.Local(target)
+        }
+        if (entry.isDirectory) {
+            val dir = createDirectory(context, targetDir, name)
+            for (child in list(context, entry)) copy(context, child, dir, child.name)
+            return dir
+        }
+        val created = createFile(context, targetDir, name)
+        openInput(context, entry).use { input -> openOutput(context, created).use { input.copyTo(it) } }
+        return created
+    }
+
+    private fun openInput(context: Context, entry: FsEntry): java.io.InputStream = when (entry) {
+        is FsEntry.Local -> entry.file.inputStream()
+        is FsEntry.Saf -> context.contentResolver.openInputStream(entry.uri) ?: throw IOException("'${entry.name}'을(를) 읽을 수 없어요.")
+    }
+
+    private fun openOutput(context: Context, entry: FsEntry): java.io.OutputStream = when (entry) {
+        is FsEntry.Local -> entry.file.outputStream()
+        is FsEntry.Saf -> context.contentResolver.openOutputStream(entry.uri, "w") ?: throw IOException("'${entry.name}'에 쓸 수 없어요.")
+    }
+
     /** Recreates an entry from its key (see [FsEntry.key]), or null if it no longer exists. */
     fun fromKey(context: Context, key: String): FsEntry? = when {
         key.startsWith(FsEntry.KEY_FILE) -> File(key.removePrefix(FsEntry.KEY_FILE)).takeIf { it.exists() }?.let { FsEntry.Local(it) }

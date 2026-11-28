@@ -1,7 +1,9 @@
 package app.pocketcode.editor
 
 import android.content.Context
+import io.github.rosemoe.sora.lang.brackets.PairedBracket
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.EditorRenderer
 
 /**
  * Sora's CodeEditor with VS Code's typing behavior around auto-closed pairs:
@@ -9,8 +11,15 @@ import io.github.rosemoe.sora.widget.CodeEditor
  * - typing a closing bracket or quote right before the same character moves over it
  *   ("autoClosingOvertype"), so typing `(` then `)` gives `()` instead of `())`;
  * - backspace between an empty pair deletes both halves ("autoClosingDelete").
+ *
+ * It also draws the matching bracket pair as a box behind the text (see [PocketEditorRenderer]).
  */
 class PocketCodeEditor(context: Context) : CodeEditor(context) {
+
+    override fun onCreateRenderer(): EditorRenderer = PocketEditorRenderer(this)
+
+    /** The bracket pair around the cursor, found by the language's bracket provider. */
+    fun foundBracketPair(): PairedBracket? = styleDelegate?.foundBracketPair
 
     override fun commitText(text: CharSequence, applyAutoIndent: Boolean, applySymbolCompletion: Boolean) {
         if (applySymbolCompletion && props.symbolPairAutoCompletion && text.length == 1 && !cursor.isSelected) {

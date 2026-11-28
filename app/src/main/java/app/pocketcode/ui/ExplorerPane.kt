@@ -62,6 +62,7 @@ fun ExplorerPane(vm: IdeViewModel, onOpened: () -> Unit, modifier: Modifier = Mo
             if (!vm.hasStorageAccess && !vm.settings.storagePromptDismissed) {
                 item { StorageCard(vm) }
             }
+            vm.fileClipboard?.let { clip -> item(key = "clipboard") { ClipboardBanner(vm, clip, root) } }
             if (root == null) {
                 item { NoFolder(vm) }
             } else {
@@ -115,11 +116,11 @@ private fun FolderMenuButton(vm: IdeViewModel) {
                 } else null,
                 MenuEntry("폴더 열기...", Codicon.FOLDER_OPENED) { vm.actions?.pickFolder() },
                 MenuEntry("파일 열기...", Codicon.GO_TO_FILE) { vm.actions?.pickFile() },
-                if (vm.hasStorageAccess) {
-                    MenuEntry("기본 작업 폴더 (PocketCode)", Codicon.HOME) {
-                        vm.openDefaultWorkspace()
-                    }
-                } else null,
+                MenuEntry(
+                    if (vm.hasStorageAccess) "기본 폴더 (Documents/PocketCode)" else "기본 폴더 (앱 내부)",
+                    Codicon.HOME,
+                ) { vm.openDefaultWorkspace() },
+                MenuEntry("예제 다시 설치", Codicon.REFRESH) { vm.reinstallExamples() },
                 if (vm.hasStorageAccess) {
                     MenuEntry("내장 저장소 전체", Codicon.ROOT_FOLDER) { vm.setWorkspace(FsEntry.Local(StorageAccess.externalRoot())) }
                 } else null,
@@ -129,30 +130,81 @@ private fun FolderMenuButton(vm: IdeViewModel) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WorkspaceHeader(vm: IdeViewModel, root: FsEntry) {
     val colors = LocalVsColors.current
     val open = vm.expanded[root.key] == true
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(30.dp)
-            .background(colors.sideBarSectionHeaderBg)
-            .clickable { vm.toggleFolder(root) }
-            .padding(start = 4.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CodiconIcon(if (open) Codicon.CHEVRON_DOWN else Codicon.CHEVRON_RIGHT, tint = colors.sideBarSectionHeaderFg, size = 16.dp)
-        Spacer(Modifier.width(2.dp))
-        Text(
-            root.name.uppercase(),
-            color = colors.sideBarSectionHeaderFg,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .background(colors.sideBarSectionHeaderBg)
+                .combinedClickable(onClick = { vm.toggleFolder(root) }, onLongClick = { menu = true })
+                .padding(start = 4.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CodiconIcon(if (open) Codicon.CHEVRON_DOWN else Codicon.CHEVRON_RIGHT, tint = colors.sideBarSectionHeaderFg, size = 16.dp)
+            Spacer(Modifier.width(2.dp))
+            Text(
+                root.name.uppercase(),
+                color = colors.sideBarSectionHeaderFg,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        VsMenu(
+            expanded = menu,
+            onDismiss = { menu = false },
+            entries = listOfNotNull(
+                MenuEntry("새 파일...", Codicon.NEW_FILE) { vm.newFileIn(root) },
+                MenuEntry("새 폴더...", Codicon.NEW_FOLDER) { vm.newFolderIn(root) },
+                vm.fileClipboard?.let { clip -> MenuEntry("'${clip.entry.name}' 붙여넣기", Codicon.CLIPPY) { vm.paste(root) } },
+                MenuEntry("새로 고침", Codicon.REFRESH, dividerBefore = true) { vm.refreshExplorer() },
+            ),
         )
+    }
+}
+
+/** Shown while a file is cut or copied: where it goes is picked with a long press on a folder. */
+@Composable
+private fun ClipboardBanner(vm: IdeViewModel, clip: app.pocketcode.FileClip, root: FsEntry?) {
+    val colors = LocalVsColors.current
+    Column(
+        Modifier
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .border(1.dp, colors.focusBorder, RoundedCornerShape(6.dp))
+            .background(colors.widgetBg, RoundedCornerShape(6.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CodiconIcon(if (clip.cut) Codicon.MOVE else Codicon.COPY, tint = colors.linkFg, size = 16.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                (if (clip.cut) "옮기는 중: " else "복사한 항목: ") + clip.entry.name,
+                color = colors.editorFg,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            "넣을 폴더를 길게 눌러 '붙여넣기'를 고르세요.",
+            color = colors.descriptionFg,
+            fontSize = 12.sp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (root != null) VsButton("맨 위 폴더에 붙여넣기", { vm.paste(root) })
+            VsButton("취소", { vm.fileClipboard = null }, secondary = true)
+        }
     }
 }
 
@@ -192,14 +244,14 @@ private fun TreeItem(vm: IdeViewModel, row: TreeRow, onOpened: () -> Unit) {
                 CodiconIcon(if (open) Codicon.FOLDER_OPENED else Codicon.FOLDER, tint = colors.sideBarFg.copy(alpha = 0.85f), size = 15.dp)
             } else {
                 Spacer(Modifier.width(18.dp))
-                val (icon, tint) = LanguageId.iconFor(entry.name)
-                CodiconIcon(icon, tint = tint, size = 15.dp)
+                FileIconView(LanguageId.iconFor(entry.name), size = 15.dp)
             }
             Spacer(Modifier.width(6.dp))
             val doc = vm.docs.firstOrNull { it.key == entry.key }
+            val cut = vm.fileClipboard?.let { it.cut && it.entry.key == entry.key } == true
             Text(
                 entry.name,
-                color = if (doc?.dirty == true) colors.modifiedFg else colors.sideBarFg,
+                color = (if (doc?.dirty == true) colors.modifiedFg else colors.sideBarFg).let { if (cut) it.copy(alpha = 0.5f) else it },
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -221,6 +273,13 @@ private fun TreeItem(vm: IdeViewModel, row: TreeRow, onOpened: () -> Unit) {
                         add(MenuEntry("열고 실행", Codicon.PLAY) { vm.openEntry(entry); onOpened(); vm.runAfterOpen(entry) })
                     }
                 }
+                add(MenuEntry("잘라내기", null, dividerBefore = true) { vm.cut(entry) })
+                add(MenuEntry("복사", Codicon.COPY) { vm.copy(entry) })
+                vm.fileClipboard?.let { clip ->
+                    val where = if (entry.isDirectory) "이 폴더에" else "같은 폴더에"
+                    add(MenuEntry("'${clip.entry.name}' $where 붙여넣기", Codicon.CLIPPY) { vm.paste(entry) })
+                }
+                add(MenuEntry("다른 폴더로 이동...", Codicon.MOVE) { vm.moveTo(entry) })
                 add(MenuEntry("이름 바꾸기...", Codicon.EDIT, dividerBefore = true) { vm.rename(entry) })
                 add(MenuEntry("삭제", Codicon.TRASH, destructive = true) { vm.delete(entry) })
                 add(MenuEntry("경로 복사", Codicon.COPY, dividerBefore = true) { clipboard.setText(AnnotatedString(entry.displayPath)) })
@@ -248,7 +307,8 @@ private fun StorageCard(vm: IdeViewModel) {
         }
         Text(
             if (StorageAccess.usesSettingsScreen) {
-                "'모든 파일 접근'을 허용하면 기기의 어떤 폴더든 열고, 고친 내용을 원래 파일에 바로 저장하고, 그 폴더에서 프로그램을 실행할 수 있어요. 허용하지 않아도 앱 안의 작업 폴더와 '파일 열기'는 쓸 수 있어요."
+                "'모든 파일 접근'을 허용하면 기기의 어떤 폴더든 열고, 고친 내용을 원래 파일에 바로 저장하고, 그 폴더에서 프로그램을 실행할 수 있어요. " +
+                    "작업 폴더도 Documents/PocketCode로 옮겨져서 다른 파일 앱이나 PC에서 바로 보여요. 허용하지 않으면 지금 작업 폴더는 앱 안에만 있어요."
             } else {
                 "저장소 권한을 허용하면 기기의 폴더를 열고 원래 파일에 바로 저장할 수 있어요."
             },
@@ -297,8 +357,7 @@ private fun RecentRow(vm: IdeViewModel, key: String, folder: Boolean, onClick: (
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val (icon, tint) = if (folder) Codicon.FOLDER to colors.sideBarFg else LanguageId.iconFor(name)
-        CodiconIcon(icon, tint = tint, size = 15.dp)
+        if (folder) CodiconIcon(Codicon.FOLDER, tint = colors.sideBarFg, size = 15.dp) else FileIconView(LanguageId.iconFor(name), size = 15.dp)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(name, color = colors.sideBarFg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

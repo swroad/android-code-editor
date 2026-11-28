@@ -39,15 +39,6 @@ object StorageAccess {
     @Suppress("DEPRECATION")
     fun externalRoot(): File = Environment.getExternalStorageDirectory()
 
-    /** Where new projects and the samples go. */
-    fun defaultWorkspace(context: Context): File =
-        if (hasAllFilesAccess(context)) {
-            @Suppress("DEPRECATION")
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "PocketCode")
-        } else {
-            File(context.filesDir, "workspace")
-        }
-
     /** Maps a content:// or file:// URI to a real file if the app can access it directly. */
     fun localFileFor(context: Context, uri: Uri): File? {
         if (uri.scheme == "file") return uri.path?.let { File(it) }

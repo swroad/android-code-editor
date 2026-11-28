@@ -96,16 +96,21 @@ private fun NameInputDialog(vm: IdeViewModel, d: IdeDialog.NameInput) {
         onDismissRequest = { vm.dialog = null },
         title = { Text(d.title, fontSize = 17.sp) },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                singleLine = true,
-                placeholder = { Text("예: main.py") },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, autoCorrectEnabled = false),
-                keyboardActions = KeyboardActions(onDone = { confirm() }),
-                colors = fieldColors(),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                d.message?.let {
+                    Text(it, color = LocalVsColors.current.descriptionFg, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    singleLine = true,
+                    placeholder = { Text("예: main.py") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, autoCorrectEnabled = false),
+                    keyboardActions = KeyboardActions(onDone = { confirm() }),
+                    colors = fieldColors(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+            }
             LaunchedEffect(Unit) { focus.requestFocus() }
         },
         confirmButton = { TextButton(onClick = confirm) { Text(d.confirmLabel) } },
@@ -216,7 +221,7 @@ private fun SettingsDialog(vm: IdeViewModel) {
                 SwitchSetting("자동 완성", s.autoComplete) { s.autoComplete = it; vm.applyEditorSettings() }
                 SwitchSetting("두 손가락으로 확대/축소", s.pinchZoom) { s.pinchZoom = it; vm.applyEditorSettings() }
                 SwitchSetting("키보드 위 기호 줄", s.symbolBar) { s.symbolBar = it }
-                SwitchSetting("볼륨 버튼으로 커서 이동 (+ 오른쪽, − 왼쪽)", s.volumeKeysMoveCursor) { s.volumeKeysMoveCursor = it }
+                SwitchSetting("볼륨 버튼으로 커서 이동 (− 앞으로, + 뒤로)", s.volumeKeysMoveCursor) { s.volumeKeysMoveCursor = it }
                 if (s.volumeKeysMoveCursor) {
                     SwitchSetting("볼륨 버튼 방향 반대로", s.volumeKeysReversed) { s.volumeKeysReversed = it }
                 }
@@ -225,6 +230,21 @@ private fun SettingsDialog(vm: IdeViewModel) {
                 SettingHeader("터미널")
                 SliderSetting("터미널 글꼴 크기", s.terminalFontSize, 8f..24f) { s.terminalFontSize = it }
                 SettingHeader("화면")
+                Text("편집기와 터미널 배치", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                for ((mode, label) in listOf(
+                    app.pocketcode.settings.Settings.LAYOUT_AUTO to "자동 (휴대폰은 전환, 태블릿은 분할)",
+                    app.pocketcode.settings.Settings.LAYOUT_SWITCH to "항상 전환 (한 번에 하나만 크게)",
+                    app.pocketcode.settings.Settings.LAYOUT_SPLIT to "항상 분할 (편집기와 터미널을 함께)",
+                )) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { s.layoutMode = mode }.padding(vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CodiconIcon(if (s.layoutMode == mode) Codicon.CHECK else ' ', tint = colors.linkFg, size = 16.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, fontSize = 14.sp)
+                    }
+                }
                 SwitchSetting("화면 켜짐 유지", s.keepScreenOn) { s.keepScreenOn = it }
             }
         },

@@ -58,6 +58,7 @@ private class PickItem(
     val detail: String?,
     val icon: Char,
     val iconTint: Color?,
+    val fileIcon: app.pocketcode.editor.FileIcon? = null,
     val action: () -> Unit,
 )
 
@@ -92,8 +93,8 @@ fun QuickPickDialog(vm: IdeViewModel, initial: String) {
             .sortedWith(compareBy<File>({ it.absolutePath !in openDocs }, { score(it.name, q) }, { it.name.length }))
             .take(200)
             .map { f ->
-                val (icon, tint) = LanguageId.iconFor(f.name)
-                PickItem(f.name, f.parentFile?.relativeToOrSelf(root!!)?.path?.ifEmpty { null }, icon, tint) {
+                val fileIcon = LanguageId.iconFor(f.name)
+                PickItem(f.name, f.parentFile?.relativeToOrSelf(root!!)?.path?.ifEmpty { null }, fileIcon.glyph, fileIcon.color, fileIcon) {
                     vm.openEntry(FsEntry.Local(f))
                 }
             }
@@ -150,7 +151,12 @@ fun QuickPickDialog(vm: IdeViewModel, initial: String) {
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            CodiconIcon(item.icon, tint = item.iconTint ?: colors.iconFg, size = 15.dp)
+                            val fileIcon = item.fileIcon
+                            if (fileIcon != null) {
+                                FileIconView(fileIcon, size = 15.dp)
+                            } else {
+                                CodiconIcon(item.icon, tint = item.iconTint ?: colors.iconFg, size = 15.dp)
+                            }
                             Spacer(Modifier.width(8.dp))
                             Text(item.label, color = colors.editorFg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (item.detail != null) {
@@ -216,7 +222,7 @@ private fun commands(vm: IdeViewModel): List<PickItem> {
     val doc = vm.activeDoc
     val list = ArrayList<PickItem>()
     fun cmd(label: String, icon: Char = Codicon.CHEVRON_RIGHT, detail: String? = null, enabled: Boolean = true, action: () -> Unit) {
-        if (enabled) list += PickItem(label, detail, icon, null, action)
+        if (enabled) list += PickItem(label, detail, icon, null, action = action)
     }
     cmd("실행: 현재 파일 실행", Codicon.PLAY, "F5", enabled = doc != null) { vm.runActive() }
     cmd("실행: 중지", Codicon.DEBUG_STOP, enabled = vm.runner.isRunning) { vm.runner.stop() }

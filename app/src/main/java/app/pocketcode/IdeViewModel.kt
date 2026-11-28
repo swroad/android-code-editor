@@ -19,9 +19,11 @@ import app.pocketcode.editor.RunKind
 import app.pocketcode.editor.TextMate
 import app.pocketcode.files.FileOps
 import app.pocketcode.files.FsEntry
+import app.pocketcode.files.MediaIndex
 import app.pocketcode.files.Samples
 import app.pocketcode.files.StorageAccess
 import app.pocketcode.files.TextCodec
+import app.pocketcode.files.Workspace
 import app.pocketcode.run.RunController
 import app.pocketcode.run.RunRequest
 import app.pocketcode.ui.theme.VsColors
@@ -39,6 +41,8 @@ sealed class IdeDialog {
         val title: String,
         val initial: String,
         val confirmLabel: String,
+        /** Shown above the field, e.g. where a new file will be created. */
+        val message: String? = null,
         val onConfirm: (String) -> Unit,
     ) : IdeDialog()
 
@@ -61,6 +65,9 @@ sealed class IdeDialog {
     /** Pick a folder on shared storage (real paths) for Open Folder or Save As. */
     data class FolderChooser(val title: String, val start: File, val onChosen: (File) -> Unit) : IdeDialog()
 }
+
+/** A file or folder cut or copied in the explorer, waiting to be pasted into a folder. */
+data class FileClip(val entry: FsEntry, val parent: FsEntry?, val cut: Boolean)
 
 /** Things only the activity can do (system pickers, other activities). */
 interface PlatformActions {
@@ -94,11 +101,14 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     var explorerOpen by mutableStateOf(false)
     var hasStorageAccess by mutableStateOf(StorageAccess.hasAllFilesAccess(app))
         private set
+    var fileClipboard by mutableStateOf<FileClip?>(null)
 
     // Panel
     var panelOpen by mutableStateOf(false)
     var panelFraction by mutableStateOf(0.42f)
     var panelMaximized by mutableStateOf(false)
+    /** True when the editor and the terminal take turns on screen (phones); set by the UI. */
+    var switchLayout by mutableStateOf(false)
 
     // Find widget
     var findOpen by mutableStateOf(false)
@@ -137,32 +147,77 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         if (!restored) {
             restored = true
             restoreSession()
+        } else {
+            // Pick up files other apps changed while we were in the background.
+            refreshExplorer()
         }
     }
 
     fun refreshStorageAccess() {
         val had = hasStorageAccess
         hasStorageAccess = StorageAccess.hasAllFilesAccess(context)
-        if (hasStorageAccess && !had) {
-            val ws = StorageAccess.defaultWorkspace(context)
-            viewModelScope.launch(Dispatchers.IO) { ws.mkdirs() }
-            if (workspace == null || workspace?.localFile?.startsWith(context.filesDir) == true) {
-                installSamplesAndOpen(ws)
+        if (hasStorageAccess && !had && restored) {
+            // Access was just granted: move the app-internal folder to Documents/PocketCode.
+            viewModelScope.launch {
+                val prepared = prepareWorkspace()
+                val ws = workspace
+                if (ws == null || ws.localFile?.let { Workspace.isInternal(context, it) } == true) {
+                    setWorkspace(FsEntry.Local(prepared.root))
+                }
+                message("작업 폴더가 ${displayLocation(FsEntry.Local(prepared.root))} 에 준비됐어요.")
             }
         }
     }
 
+    /**
+     * Creates Documents/PocketCode/{examples,workspace} (or the app-internal fallback), moves files
+     * from older locations and points open tabs and stored keys at their new paths.
+     */
+    private suspend fun prepareWorkspace(): Workspace.Prepared {
+        val oldRoot = settings.workspaceRoot
+        val prepared = withContext(Dispatchers.IO) { Workspace.prepare(context, settings) }
+        if (prepared.moved.isNotEmpty()) {
+            val internal = context.filesDir.absolutePath + "/"
+            settings.remapKeys { key ->
+                if (!key.startsWith(FsEntry.KEY_FILE)) return@remapKeys key
+                val path = prepared.remap(key.removePrefix(FsEntry.KEY_FILE))
+                // Keys still pointing into the app's private folder lead nowhere now.
+                if (path.startsWith(internal) && !File(path).exists()) null else FsEntry.KEY_FILE + path
+            }
+            for (doc in docs) {
+                val local = doc.entry?.localFile ?: continue
+                val path = prepared.remap(local.absolutePath)
+                if (path != local.absolutePath && File(path).exists()) doc.rename(FsEntry.Local(File(path)))
+            }
+            // An old app-internal root becomes the new root (with examples/ and workspace/), not just workspace/.
+            val oldPath = oldRoot.removePrefix(FsEntry.KEY_FILE)
+            if (oldRoot.startsWith(FsEntry.KEY_FILE) &&
+                (oldPath == Workspace.legacyInternal(context).absolutePath || oldPath == Workspace.internalRoot(context).absolutePath)
+            ) {
+                settings.workspaceRoot = FsEntry.Local(prepared.root).key
+            }
+        }
+        return prepared
+    }
+
+    /** [keys] as they are after [prepared] moved files. */
+    private fun remapKeys(keys: List<String>, prepared: Workspace.Prepared): List<String> = keys.map { key ->
+        if (key.startsWith(FsEntry.KEY_FILE)) FsEntry.KEY_FILE + prepared.remap(key.removePrefix(FsEntry.KEY_FILE)) else key
+    }.distinct()
+
     private fun restoreSession() {
         // Read the saved tabs before anything can overwrite them.
-        val tabs = settings.openTabs
+        val savedTabs = settings.openTabs
         val wantedActive = settings.activeTab
         viewModelScope.launch {
+            val prepared = prepareWorkspace()
+            val tabs = remapKeys(savedTabs, prepared)
             val rootKey = settings.workspaceRoot
             val root = if (rootKey.isNotEmpty()) withContext(Dispatchers.IO) { FileOps.fromKey(context, rootKey) } else null
             if (root != null && root.isDirectory) {
                 setWorkspace(root, remember = false)
             } else {
-                installSamplesAndOpen(StorageAccess.defaultWorkspace(context))
+                setWorkspace(FsEntry.Local(prepared.root))
             }
             for (key in tabs) {
                 val entry = withContext(Dispatchers.IO) { FileOps.fromKey(context, key) } ?: continue
@@ -174,18 +229,6 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
                 activeIndex = if (userSelected) 0 else wantedActive.coerceIn(0, docs.lastIndex)
             }
             persistTabs()
-        }
-    }
-
-    private fun installSamplesAndOpen(dir: File) {
-        viewModelScope.launch {
-            val first = !settings.samplesCreated
-            withContext(Dispatchers.IO) {
-                dir.mkdirs()
-                if (first || dir.list().isNullOrEmpty()) Samples.install(context, dir)
-            }
-            settings.samplesCreated = true
-            setWorkspace(FsEntry.Local(dir))
         }
     }
 
@@ -222,6 +265,16 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         children.clear()
         expanded[entry.key] = true
         loadChildren(entry)
+        // The app's own folder opens with examples/ and workspace/ unfolded.
+        val local = entry.localFile
+        if (local != null && local.absolutePath == Workspace.root(context).absolutePath) {
+            for (sub in listOf(Workspace.userDir(local), Workspace.examples(local))) {
+                if (!sub.isDirectory) continue
+                val child = FsEntry.Local(sub)
+                expanded[child.key] = true
+                loadChildren(child)
+            }
+        }
         if (remember) {
             settings.workspaceRoot = entry.key
             settings.pushRecentFolder(entry.key)
@@ -229,7 +282,32 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openDefaultWorkspace() {
-        setWorkspace(FsEntry.Local(StorageAccess.defaultWorkspace(context).apply { mkdirs() }))
+        viewModelScope.launch { setWorkspace(FsEntry.Local(prepareWorkspace().root)) }
+    }
+
+    /** Copies the examples that are missing from the examples folder again. */
+    fun reinstallExamples() {
+        fileOp("예제를 설치할 수 없어요") {
+            val root = Workspace.root(context)
+            val dir = Workspace.examples(root)
+            val copied = Samples.install(context, dir)
+            MediaIndex.update(context, dir)
+            withContext(Dispatchers.Main) {
+                if (workspace?.localFile?.absolutePath == root.absolutePath) refreshExplorer() else setWorkspace(FsEntry.Local(root))
+                message(if (copied) "예제를 다시 설치했어요: ${displayLocation(FsEntry.Local(dir))}" else "예제가 모두 그대로 있어요.")
+            }
+        }
+    }
+
+    /** "Documents/PocketCode/workspace" for shared storage, the full path otherwise. */
+    fun displayLocation(entry: FsEntry): String {
+        val local = entry.localFile ?: return entry.displayPath
+        val external = StorageAccess.externalRoot().absolutePath
+        return when {
+            Workspace.isInternal(context, local) -> "앱 내부 폴더/" + local.absolutePath.removePrefix(context.filesDir.absolutePath + "/")
+            local.absolutePath.startsWith("$external/") -> local.absolutePath.removePrefix("$external/")
+            else -> local.absolutePath
+        }
     }
 
     fun closeWorkspace() {
@@ -290,29 +368,62 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         return null
     }
 
+    /** Where "new file" puts a file when no folder was picked. */
+    private fun defaultNewFileDir(): FsEntry {
+        val root = workspace
+        val rootFile = root?.localFile
+        if (rootFile != null && rootFile.absolutePath == Workspace.root(context).absolutePath) {
+            return FsEntry.Local(Workspace.userDir(rootFile).apply { mkdirs() })
+        }
+        if (root != null) {
+            // Next to the file being edited, as long as it is inside the open folder.
+            val docDir = activeDoc?.entry?.localFile?.parentFile
+            if (rootFile != null && docDir != null && FileOps.isSameOrInside(docDir, rootFile)) return FsEntry.Local(docDir)
+            return root
+        }
+        return FsEntry.Local(Workspace.userDir(Workspace.root(context)).apply { mkdirs() })
+    }
+
     fun newFileIn(dir: FsEntry?) {
-        val target = dir ?: workspace ?: return newUntitled()
-        dialog = IdeDialog.NameInput("새 파일", "", "만들기") { name ->
+        val target = dir ?: defaultNewFileDir()
+        dialog = IdeDialog.NameInput("새 파일", "", "만들기", message = "위치: ${displayLocation(target)}") { name ->
             fileOp("파일을 만들 수 없어요") {
                 val created = FileOps.createFile(context, target, name)
+                MediaIndex.update(context, created)
                 withContext(Dispatchers.Main) {
-                    expanded[target.key] = true
-                    loadChildren(target)
+                    if (workspace == null) setWorkspace(FsEntry.Local(Workspace.root(context)))
+                    expandTo(target)
                     openEntry(created)
                 }
             }
         }
     }
 
+    /** Unfolds [dir] (and, for real paths, its parents up to the open folder) and reloads it. */
+    private fun expandTo(dir: FsEntry) {
+        val rootFile = workspace?.localFile
+        val local = dir.localFile
+        if (rootFile != null && local != null && FileOps.isSameOrInside(local, rootFile)) {
+            var f: File? = local
+            while (f != null && FileOps.isSameOrInside(f, rootFile)) {
+                val e = FsEntry.Local(f)
+                expanded[e.key] = true
+                if (children[e.key] == null || f == local) loadChildren(e)
+                f = f.parentFile
+            }
+        } else {
+            expanded[dir.key] = true
+            loadChildren(dir)
+        }
+    }
+
     fun newFolderIn(dir: FsEntry?) {
         val target = dir ?: workspace ?: return
-        dialog = IdeDialog.NameInput("새 폴더", "", "만들기") { name ->
+        dialog = IdeDialog.NameInput("새 폴더", "", "만들기", message = "위치: ${displayLocation(target)}") { name ->
             fileOp("폴더를 만들 수 없어요") {
-                FileOps.createDirectory(context, target, name)
-                withContext(Dispatchers.Main) {
-                    expanded[target.key] = true
-                    loadChildren(target)
-                }
+                val created = FileOps.createDirectory(context, target, name)
+                MediaIndex.update(context, created)
+                withContext(Dispatchers.Main) { expandTo(target) }
             }
         }
     }
@@ -321,14 +432,12 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         dialog = IdeDialog.NameInput("이름 바꾸기", entry.name, "바꾸기") { name ->
             if (name == entry.name) return@NameInput
             fileOp("이름을 바꿀 수 없어요") {
+                flushDocsUnder(entry)
                 val renamed = FileOps.rename(context, entry, name)
+                MediaIndex.update(context, entry.localFile, renamed.localFile)
                 withContext(Dispatchers.Main) {
-                    docs.firstOrNull { it.key == entry.key }?.let { doc ->
-                        doc.rename(renamed)
-                        doc.editor?.let { EditorFactory.applySettings(context, it, doc, settings) }
-                    }
+                    followMove(entry, renamed)
                     parentDirOf(entry)?.let { loadChildren(it) } ?: refreshExplorer()
-                    persistTabs()
                 }
             }
         }
@@ -340,13 +449,123 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
             fileOp("삭제할 수 없어요") {
                 val parent = parentDirOf(entry)
                 FileOps.delete(context, entry)
+                MediaIndex.update(context, entry)
                 withContext(Dispatchers.Main) {
+                    if (fileClipboard?.entry?.let { it.key == entry.key || it.key.startsWith(entry.key + "/") } == true) fileClipboard = null
                     docs.filter { it.key == entry.key || (it.key?.startsWith(entry.key + "/") == true) }
                         .forEach { closeDocNow(it) }
                     parent?.let { loadChildren(it) } ?: refreshExplorer()
                 }
             }
         }
+    }
+
+    // ---- cut / copy / paste / move
+
+    fun cut(entry: FsEntry) {
+        fileClipboard = FileClip(entry, parentDirOf(entry), cut = true)
+        message("'${entry.name}'을(를) 잘라냈어요. 옮길 폴더를 길게 눌러 '붙여넣기'를 고르세요.")
+    }
+
+    fun copy(entry: FsEntry) {
+        fileClipboard = FileClip(entry, parentDirOf(entry), cut = false)
+        message("'${entry.name}'을(를) 복사했어요. 붙여넣을 폴더를 길게 눌러 '붙여넣기'를 고르세요.")
+    }
+
+    /** Pastes the cut or copied entry into [target] (a folder, or the folder a file is in). */
+    fun paste(target: FsEntry) {
+        val clip = fileClipboard ?: return
+        val dir = if (target.isDirectory) target else parentDirOf(target) ?: workspace ?: return
+        if (clip.cut) {
+            moveEntry(clip.entry, clip.parent, dir)
+        } else {
+            fileOp("붙여넣을 수 없어요") {
+                val name = FileOps.copyName(context, dir, clip.entry.name)
+                val copied = FileOps.copy(context, clip.entry, dir, name)
+                MediaIndex.update(context, copied)
+                withContext(Dispatchers.Main) {
+                    expandTo(dir)
+                    message("'${copied.name}'(으)로 붙여넣었어요.")
+                }
+            }
+        }
+    }
+
+    /** Asks for a folder and moves [entry] there. */
+    fun moveTo(entry: FsEntry) {
+        val local = entry.localFile
+        if (local == null) {
+            // Folders reached through the system picker cannot be browsed with the folder chooser.
+            cut(entry)
+            return
+        }
+        val start = local.parentFile ?: local
+        dialog = IdeDialog.FolderChooser("'${entry.name}'을(를) 옮길 폴더", start) { folder ->
+            moveEntry(entry, parentDirOf(entry) ?: local.parentFile?.let { FsEntry.Local(it) }, FsEntry.Local(folder))
+        }
+    }
+
+    fun moveEntry(entry: FsEntry, sourceParent: FsEntry?, target: FsEntry) {
+        fileOp("옮길 수 없어요") {
+            flushDocsUnder(entry)
+            val moved = FileOps.move(context, entry, sourceParent, target)
+            if (moved == entry) {
+                message("'${entry.name}'은(는) 이미 그 폴더에 있어요.")
+                return@fileOp
+            }
+            MediaIndex.update(context, entry.localFile, moved.localFile)
+            withContext(Dispatchers.Main) {
+                if (fileClipboard?.entry == entry) fileClipboard = null
+                followMove(entry, moved)
+                sourceParent?.let { loadChildren(it) }
+                expandTo(target)
+                message("'${entry.name}'을(를) ${displayLocation(target)}(으)로 옮겼어요.")
+            }
+        }
+    }
+
+    /** Saves unsaved edits of files at or under [entry] right away, before it is moved or renamed. */
+    private suspend fun flushDocsUnder(entry: FsEntry) {
+        fun under(d: EditorDocument) = d.key?.let { it == entry.key || it.startsWith(entry.key + "/") } == true
+        // Let a save that is already writing finish first, so it cannot recreate the old file afterwards.
+        var tries = 0
+        while (tries++ < 40 && withContext(Dispatchers.Main) { docs.any { under(it) && it.saving } }) delay(50)
+        val affected = withContext(Dispatchers.Main) {
+            docs.filter { d -> under(d) && d.dirty && !d.readOnly }
+                .onEach { autoSaveJobs.remove(it.id)?.cancel() }
+                .map { it to it.text() }
+        }
+        for ((doc, text) in affected) {
+            val e = doc.entry ?: continue
+            FileOps.writeBytes(context, e, TextCodec.encode(text, doc.charset, doc.bom, doc.crlf))
+            withContext(Dispatchers.Main) { doc.dirty = false }
+        }
+    }
+
+    /** Points open tabs and the recent lists at [to] after [from] was moved or renamed. */
+    private fun followMove(from: FsEntry, to: FsEntry) {
+        val fromFile = from.localFile
+        val toFile = to.localFile
+        for (doc in docs) {
+            val e = doc.entry ?: continue
+            val newEntry = when {
+                e.key == from.key -> to
+                fromFile != null && toFile != null && e.localFile?.let { FileOps.isSameOrInside(it, fromFile) } == true ->
+                    FsEntry.Local(File(toFile, e.localFile!!.absolutePath.removePrefix(fromFile.absolutePath + "/")))
+                else -> null
+            } ?: continue
+            doc.rename(newEntry)
+            doc.editor?.let { EditorFactory.applySettings(context, it, doc, settings) }
+        }
+        settings.remapKeys { key ->
+            when {
+                key == from.key -> to.key
+                fromFile != null && toFile != null && key.startsWith(from.key + "/") -> to.key + key.removePrefix(from.key)
+                else -> key
+            }
+        }
+        if (workspace?.key == from.key) workspace = to
+        persistTabs()
     }
 
     private fun fileOp(errorPrefix: String, block: suspend () -> Unit) {
@@ -470,6 +689,8 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         userSelected = true
         activeIndex = index
         findOpen = false
+        // Picking a file in the switched layout means the user wants to see the editor.
+        if (switchLayout) panelOpen = false
         persistTabs()
     }
 
@@ -536,7 +757,9 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val error = withContext(Dispatchers.IO) {
                 try {
+                    val isNew = entry.localFile?.exists() == false
                     FileOps.writeBytes(context, entry, TextCodec.encode(text, doc.charset, doc.bom, doc.crlf))
+                    if (isNew) MediaIndex.update(context, entry)
                     null
                 } catch (e: Exception) {
                     e
@@ -563,7 +786,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         val suggested = if (doc.isUntitled) doc.name + ".txt" else doc.name
         val ws = workspace
         if (hasStorageAccess || ws is FsEntry.Local) {
-            val start = (doc.entry?.localFile?.parentFile) ?: ws?.localFile ?: StorageAccess.defaultWorkspace(context)
+            val start = (doc.entry?.localFile?.parentFile) ?: ws?.localFile ?: Workspace.userDir(Workspace.root(context))
             dialog = IdeDialog.FolderChooser("저장할 폴더 선택", start) { folder ->
                 dialog = IdeDialog.NameInput("파일 이름", suggested, "저장") { name ->
                     val target = FsEntry.Local(File(folder, name))

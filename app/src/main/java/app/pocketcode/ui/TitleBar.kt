@@ -138,7 +138,7 @@ private fun EditorTab(vm: IdeViewModel, doc: EditorDocument, active: Boolean, on
     val colors = LocalVsColors.current
     var menu by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
-    val (icon, iconColor) = LanguageId.iconFor(doc.name)
+    val fileIcon = LanguageId.iconFor(doc.name)
     Box {
         Row(
             modifier = Modifier
@@ -152,7 +152,7 @@ private fun EditorTab(vm: IdeViewModel, doc: EditorDocument, active: Boolean, on
                 .padding(start = 10.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CodiconIcon(icon, tint = iconColor, size = 14.dp)
+            FileIconView(fileIcon, size = 14.dp)
             Box(Modifier.width(6.dp))
             Text(
                 doc.name,
