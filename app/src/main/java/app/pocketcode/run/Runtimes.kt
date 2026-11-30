@@ -37,8 +37,12 @@ object Runtimes {
     fun binDir(context: Context) = File(context.filesDir, "bin")
     fun shellRc(context: Context) = File(runtimeDir(context), "shell/pocketrc.sh")
 
-    /** The bundled pip wheel; pip can run straight from it ("python pip.whl/pip ..."). */
-    fun pipWheel(context: Context) = File(pythonHome(context), "pip.whl")
+    /**
+     * The bundled pip wheel. Its file name must be a proper wheel name ("pip-VERSION-py3-none-any.whl"),
+     * because pip reads the name and version from it when installing.
+     */
+    const val PIP_WHEEL = "pip-26.3-py3-none-any.whl"
+    fun pipWheel(context: Context) = File(pythonHome(context), PIP_WHEEL)
 
     /**
      * Packages installed with pip go here ("pip install --user"), outside runtime/, so they stay
@@ -163,7 +167,7 @@ object Runtimes {
             // Newer Android versions may require loaded native code to be read-only.
             dynload.listFiles()?.forEach { it.setReadOnly() }
             writeCaBundle(caBundle(context))
-            copyAsset(context, "runtime/pip.whl", pipWheel(context))
+            copyAsset(context, "runtime/$PIP_WHEEL", pipWheel(context))
             markCurrent(context, home)
         }
     }

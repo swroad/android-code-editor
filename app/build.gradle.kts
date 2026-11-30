@@ -233,7 +233,8 @@ val runtimeAssets by tasks.registering(GeneratedDirTask::class) {
         appAbis.forEach { abi ->
             zipDirectory(pyDir.get().dir("$abi/lib-dynload/$abi").asFile, File(runtime, "python-lib-dynload-$abi.zip"))
         }
-        pipWheelFile.get().asFile.copyTo(File(runtime, "pip.whl"), overwrite = true)
+        // pip checks the wheel's file name, so keep the standard "name-version-tags.whl" form.
+        pipWheelFile.get().asFile.copyTo(File(runtime, "pip-$pipVersion-py3-none-any.whl"), overwrite = true)
 
         // --- TinyCC: compiler headers, runtime library sources and bionic headers from the NDK ---
         val ndkSysroot = File(sdkDir, "ndk/$ndkVersionUsed/toolchains/llvm/prebuilt").listFiles()!!
