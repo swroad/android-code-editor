@@ -61,7 +61,8 @@ fun PanelPane(vm: IdeViewModel, modifier: Modifier = Modifier, compact: Boolean 
     val colors = LocalVsColors.current
     val runner = vm.runner
     Column(modifier.fillMaxSize().background(colors.panelBg)) {
-        Row(
+        // In the switched layout the title bar shows the terminal tabs and their buttons instead.
+        if (!compact) Row(
             Modifier
                 .fillMaxWidth()
                 .height(36.dp)
@@ -125,8 +126,9 @@ fun PanelPane(vm: IdeViewModel, modifier: Modifier = Modifier, compact: Boolean 
     }
 }
 
+/** A terminal tab: its program, shell or task, with a close button. */
 @Composable
-private fun TerminalChip(vm: IdeViewModel, tab: TerminalTab) {
+fun TerminalChip(vm: IdeViewModel, tab: TerminalTab) {
     val colors = LocalVsColors.current
     val active = vm.runner.activeTab === tab
     Row(
@@ -139,8 +141,13 @@ private fun TerminalChip(vm: IdeViewModel, tab: TerminalTab) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CodiconIcon(
-            if (tab.kind == TerminalTab.Kind.Shell) Codicon.TERMINAL_BASH else if (tab.running) Codicon.PLAY else Codicon.TERMINAL,
-            tint = if (tab.running && tab.kind == TerminalTab.Kind.Run) Color89 else colors.panelTitleActiveFg,
+            when {
+                tab.kind == TerminalTab.Kind.Shell -> Codicon.TERMINAL_BASH
+                tab.kind == TerminalTab.Kind.Task -> Codicon.PACKAGE
+                tab.running -> Codicon.PLAY
+                else -> Codicon.TERMINAL
+            },
+            tint = if (tab.running && tab.kind != TerminalTab.Kind.Shell) Color89 else colors.panelTitleActiveFg,
             size = 13.dp,
         )
         Spacer(Modifier.width(4.dp))

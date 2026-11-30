@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,9 +37,12 @@ import app.pocketcode.editor.EditorDocument
 import app.pocketcode.editor.LanguageId
 import app.pocketcode.ui.theme.LocalVsColors
 
-/** The tab strip with the editor actions (run, menu), like VS Code's editor title area. */
+/**
+ * The tab strip with the editor actions (run, menu), like VS Code's editor title area.
+ * With [terminalMode] (the terminal fills the screen) it lists the open terminals instead of files.
+ */
 @Composable
-fun TitleBar(vm: IdeViewModel, showExplorerButton: Boolean, onToggleExplorer: () -> Unit) {
+fun TitleBar(vm: IdeViewModel, showExplorerButton: Boolean, terminalMode: Boolean = false, onToggleExplorer: () -> Unit) {
     val colors = LocalVsColors.current
     Row(
         modifier = Modifier
@@ -53,7 +57,13 @@ fun TitleBar(vm: IdeViewModel, showExplorerButton: Boolean, onToggleExplorer: ()
         if (showExplorerButton) {
             ToolButton(Icons.explorer, "탐색기", onToggleExplorer, tint = colors.activityBarFg, size = 40.dp, iconSize = 20.dp)
         }
-        TabStrip(vm, Modifier.weight(1f))
+        if (terminalMode) {
+            TerminalStrip(vm, Modifier.weight(1f))
+            ToolButton(Codicon.ADD, "새 셸 터미널", { vm.runner.newShell() }, size = 36.dp, iconSize = 17.dp)
+            ToolButton(Codicon.CLEAR_ALL, "터미널 지우기", { vm.runner.clear() }, size = 36.dp, iconSize = 17.dp, enabled = vm.runner.activeTab != null)
+        } else {
+            TabStrip(vm, Modifier.weight(1f))
+        }
         val doc = vm.activeDoc
         val running = vm.runner.isRunning
         if (running) {
@@ -110,10 +120,36 @@ private fun MoreMenu(vm: IdeViewModel) {
                     vm.panelOpen = !vm.panelOpen
                 },
                 MenuEntry("새 셸 터미널", Codicon.TERMINAL_BASH) { vm.runner.newShell() },
+                MenuEntry("Python 패키지 (pip)...", Codicon.EXTENSIONS) { vm.dialog = IdeDialog.Packages },
                 MenuEntry("설정", Codicon.SETTINGS_GEAR, dividerBefore = true) { vm.dialog = IdeDialog.Settings },
                 MenuEntry("Pocket Code 정보", Codicon.INFO) { vm.dialog = IdeDialog.About },
             ),
         )
+    }
+}
+
+/** The open terminals (runs, shells, pip tasks) as tabs. */
+@Composable
+private fun TerminalStrip(vm: IdeViewModel, modifier: Modifier) {
+    val colors = LocalVsColors.current
+    val listState = rememberLazyListState()
+    val tabs = vm.runner.tabs
+    val activeIndex = tabs.indexOf(vm.runner.activeTab)
+    LaunchedEffect(activeIndex, tabs.size) {
+        if (activeIndex >= 0) listState.animateScrollToItem(activeIndex)
+    }
+    if (tabs.isEmpty()) {
+        Box(modifier.fillMaxHeight().padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+            Text("열린 터미널이 없어요", color = colors.tabInactiveFg, fontSize = 13.sp, maxLines = 1)
+        }
+        return
+    }
+    LazyRow(
+        state = listState,
+        modifier = modifier.fillMaxHeight().padding(start = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(tabs.size, key = { tabs[it].id }) { i -> TerminalChip(vm, tabs[i]) }
     }
 }
 

@@ -161,6 +161,10 @@ private fun ActivityBar(vm: IdeViewModel) {
             tint = if (vm.panelOpen) colors.activityBarFg else colors.activityBarInactiveFg,
             size = 48.dp, iconSize = 24.dp,
         )
+        ToolButton(
+            Codicon.EXTENSIONS, "Python 패키지", { vm.dialog = app.pocketcode.IdeDialog.Packages },
+            tint = colors.activityBarInactiveFg, size = 48.dp, iconSize = 24.dp,
+        )
         Box(Modifier.weight(1f))
         ToolButton(
             Codicon.SETTINGS_GEAR, "설정", { vm.dialog = app.pocketcode.IdeDialog.Settings },
@@ -183,7 +187,7 @@ private fun Workbench(vm: IdeViewModel, layout: PanelLayout, showExplorerButton:
     }
     val imeVisible = WindowInsets.isImeVisible
     Column(modifier.background(colors.editorBg)) {
-        TitleBar(vm, showExplorerButton) { vm.explorerOpen = !vm.explorerOpen }
+        TitleBar(vm, showExplorerButton, terminalMode = showingTerminal) { vm.explorerOpen = !vm.explorerOpen }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 layout.switched && vm.panelOpen -> PanelPane(vm, Modifier.fillMaxSize(), compact = true)
@@ -191,11 +195,34 @@ private fun Workbench(vm: IdeViewModel, layout: PanelLayout, showExplorerButton:
                 else -> SplitPanes(vm, layout.beside)
             }
         }
-        if (vm.settings.symbolBar && imeVisible && !showingTerminal && vm.activeDoc != null && vm.activeDoc?.focused == true) {
-            SymbolBar(vm)
+        val editing = imeVisible && !showingTerminal && vm.activeDoc?.focused == true
+        if (editing) {
+            // With the keyboard up only the cursor position stays, right above the symbol row.
+            CursorPositionStrip(vm)
+            if (vm.settings.symbolBar) SymbolBar(vm)
         }
         if (layout.switched && !imeVisible) ViewSwitcher(vm)
-        StatusBar(vm)
+        if (!imeVisible) StatusBar(vm)
+    }
+}
+
+/** "줄 12, 열 5" in a thin status-bar-colored strip, shown instead of the status bar while typing. */
+@Composable
+private fun CursorPositionStrip(vm: IdeViewModel) {
+    val colors = LocalVsColors.current
+    val doc = vm.activeDoc ?: return
+    val sel = if (doc.selectedChars > 0) " · ${doc.selectedChars}자 선택" else ""
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(20.dp)
+            .background(colors.statusBarBg)
+            .clickable { vm.dialog = app.pocketcode.IdeDialog.GoToLine }
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+    ) {
+        Text("줄 ${doc.cursorLine}, 열 ${doc.cursorColumn}$sel", color = colors.statusBarFg, fontSize = 11.sp, maxLines = 1)
     }
 }
 

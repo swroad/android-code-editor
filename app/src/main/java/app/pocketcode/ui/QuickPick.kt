@@ -233,6 +233,7 @@ private fun commands(vm: IdeViewModel): List<PickItem> {
     cmd("보기: 패널 최대화 전환", Codicon.CHEVRON_UP, enabled = vm.panelOpen) { vm.panelMaximized = !vm.panelMaximized }
     cmd("파일: 새 파일", Codicon.NEW_FILE, "Ctrl+N") { vm.newFileIn(null) }
     cmd("파일: 새 제목 없는 파일", Codicon.NEW_FILE) { vm.newUntitled() }
+    cmd("Python: 패키지 관리 (pip)", Codicon.EXTENSIONS) { vm.dialog = IdeDialog.Packages }
     cmd("파일: 파일 열기...", Codicon.GO_TO_FILE, "Ctrl+O") { vm.actions?.pickFile() }
     cmd("파일: 폴더 열기...", Codicon.FOLDER_OPENED) { vm.actions?.pickFolder() }
     cmd("파일: 저장", Codicon.SAVE, "Ctrl+S", enabled = doc != null) { vm.save() }

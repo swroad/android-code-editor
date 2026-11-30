@@ -30,6 +30,8 @@ class Settings(context: Context) {
     var grayComments by boolPref("grayComments", true)
     /** VS Code's minimap: the whole file in miniature at the right edge, drag to scroll. */
     var minimap by boolPref("minimap", true)
+    /** pip also looks at Chaquopy's index of Android builds (numpy and other packages with C code). */
+    var pipAndroidIndex by boolPref("pipAndroidIndex", true)
     var keepScreenOn by boolPref("keepScreenOn", false)
     /** Volume keys move the editor cursor (volume down = forward/right, volume up = back/left). */
     var volumeKeysMoveCursor by boolPref("volumeKeysMoveCursor", true)

@@ -24,9 +24,12 @@ import java.util.Locale
 import java.util.Properties
 import java.util.concurrent.atomic.AtomicLong
 
-/** A terminal tab in the panel: a program started with the Run button, or an interactive shell. */
+/**
+ * A terminal tab in the panel: a program started with the Run button, an interactive shell, or
+ * a task such as "pip install".
+ */
 class TerminalTab(val title: String, val kind: Kind, val session: TerminalSession) {
-    enum class Kind { Run, Shell }
+    enum class Kind { Run, Shell, Task }
 
     val id: Long = ids.incrementAndGet()
     var running by mutableStateOf(true)
@@ -157,14 +160,43 @@ class RunController(private val context: Context, private val scope: CoroutineSc
         scope.launch {
             try {
                 Runtimes.ensureShell(context)
+                // python and pip in the shell need the standard library unpacked.
+                Runtimes.ensurePython(context) { preparing = it }
             } catch (e: Exception) {
                 Log.w(TAG, "shell setup", e)
             }
+            preparing = null
             val env = environment().toMutableList()
             env += "ENV=${Runtimes.shellRc(context).absolutePath}"
             val home = Runtimes.homeDir(context)
             val session = TerminalSession("/system/bin/sh", home.absolutePath, arrayOf("-sh", "-i"), env.toTypedArray(), TRANSCRIPT_ROWS, sessionClient)
-            startSession("셸", TerminalTab.Kind.Shell, session, "\u001b[90mPocket Code 셸 · python, tcc, qjs 명령을 쓸 수 있어요.\u001b[0m\r\n")
+            startSession("셸", TerminalTab.Kind.Shell, session, "\u001b[90mPocket Code 셸 · python, pip, tcc, qjs 명령을 쓸 수 있어요.\u001b[0m\r\n")
+        }
+    }
+
+    private val finishCallbacks = HashMap<TerminalSession, (Int) -> Unit>()
+
+    /**
+     * Runs "python -m pip [args]" in its own terminal tab (installing pip first if needed) and
+     * calls [onFinished] with the exit code on the main thread. [show] opens the panel.
+     */
+    fun runPip(title: String, args: List<String>, show: Boolean, onFinished: (Int) -> Unit) {
+        if (show) onShowPanel()
+        scope.launch {
+            try {
+                Runtimes.ensurePip(context) { preparing = it }
+            } catch (e: Exception) {
+                Log.e(TAG, "pip setup failed", e)
+                preparing = null
+                startSession(title, TerminalTab.Kind.Task, messageSession("\u001b[31m${e.message}\u001b[0m\n"), null)
+                onFinished(1)
+                return@launch
+            }
+            preparing = null
+            val argv = Runtimes.pythonArgs(context, listOf("-m", "pip") + args)
+            val session = TerminalSession(argv[0], Runtimes.homeDir(context).absolutePath, argv.toTypedArray(), environment(), TRANSCRIPT_ROWS, sessionClient)
+            finishCallbacks[session] = onFinished
+            startSession(title, TerminalTab.Kind.Task, session, "\u001b[90m▶ pip ${args.joinToString(" ")}\u001b[0m\r\n")
         }
     }
 
@@ -176,6 +208,8 @@ class RunController(private val context: Context, private val scope: CoroutineSc
                 tabs.remove(it)
             }
         }
+        // Finished tasks make room for the next one; running ones are kept.
+        if (kind == TerminalTab.Kind.Task) tabs.removeAll { it.kind == TerminalTab.Kind.Task && !it.running }
         val tab = TerminalTab(title, kind, session)
         pendingHeaders[session] = header
         session.mExitMessageFormatter = TerminalSession.ExitMessageFormatter { code -> exitMessage(tab, code) }
@@ -255,6 +289,10 @@ class RunController(private val context: Context, private val scope: CoroutineSc
 
         override fun onSessionFinished(finishedSession: TerminalSession) {
             tabs.firstOrNull { it.session === finishedSession }?.running = false
+            finishCallbacks.remove(finishedSession)?.let { callback ->
+                val code = finishedSession.exitStatus
+                android.os.Handler(android.os.Looper.getMainLooper()).post { callback(code) }
+            }
             if (activeTab?.session === finishedSession) view?.onScreenUpdated()
         }
 

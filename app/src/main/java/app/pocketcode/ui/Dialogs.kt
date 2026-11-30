@@ -64,6 +64,7 @@ fun IdeDialogs(vm: IdeViewModel) {
         IdeDialog.About -> AboutDialog(vm)
         is IdeDialog.FolderChooser -> FolderChooserDialog(vm, d)
         is IdeDialog.QuickPick -> QuickPickDialog(vm, d.initial)
+        IdeDialog.Packages -> PackagesView(vm)
     }
 }
 

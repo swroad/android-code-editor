@@ -59,6 +59,9 @@ sealed class IdeDialog {
     data object GoToLine : IdeDialog()
     data object About : IdeDialog()
 
+    /** Python packages, like VS Code's Extensions view: installed, suggested and PyPI search. */
+    data object Packages : IdeDialog()
+
     /** VS Code's quick pick: files by name, or commands when the text starts with ">". */
     data class QuickPick(val initial: String = "") : IdeDialog()
 
@@ -102,6 +105,8 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     var hasStorageAccess by mutableStateOf(StorageAccess.hasAllFilesAccess(app))
         private set
     var fileClipboard by mutableStateOf<FileClip?>(null)
+    /** The explorer's recent items show all entries instead of the newest few. */
+    var recentExpanded by mutableStateOf(false)
 
     // Panel
     var panelOpen by mutableStateOf(false)
@@ -881,6 +886,55 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             null
         }
+    }
+
+    // ------------------------------------------------------------------ Python packages
+
+    val installedPackages = mutableStateListOf<app.pocketcode.packages.InstalledPackage>()
+    /** Normalized package name to what pip is doing with it ("설치 중", "제거 중"). */
+    val packageBusy = mutableStateMapOf<String, String>()
+
+    fun refreshPackages() {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) { app.pocketcode.packages.PyPackages.installed(context) }
+            installedPackages.clear()
+            installedPackages.addAll(list)
+        }
+    }
+
+    fun isInstalled(name: String): Boolean {
+        val n = app.pocketcode.packages.PyPackages.normalize(name)
+        return installedPackages.any { app.pocketcode.packages.PyPackages.normalize(it.name) == n }
+    }
+
+    /** pip install (or with [upgrade], install --upgrade); the output goes to a terminal tab. */
+    fun installPackage(name: String, upgrade: Boolean = false) {
+        pipTask(name, if (upgrade) "업데이트 중" else "설치 중", listOfNotNull("install", if (upgrade) "--upgrade" else null, name)) { ok ->
+            if (ok) "'$name'을(를) ${if (upgrade) "업데이트" else "설치"}했어요." else "'$name' 설치에 실패했어요. 터미널에서 내용을 확인하세요."
+        }
+    }
+
+    fun uninstallPackage(name: String) {
+        pipTask(name, "제거 중", listOf("uninstall", "-y", name)) { ok ->
+            if (ok) "'$name'을(를) 제거했어요." else "'$name'을(를) 제거하지 못했어요. 터미널에서 내용을 확인하세요."
+        }
+    }
+
+    private fun pipTask(name: String, label: String, args: List<String>, result: (Boolean) -> String) {
+        val key = app.pocketcode.packages.PyPackages.normalize(name)
+        if (packageBusy.containsKey(key)) return
+        packageBusy[key] = label
+        runner.runPip("pip ${args.first()} $name", args, show = false) { code ->
+            packageBusy.remove(key)
+            refreshPackages()
+            message(result(code == 0))
+        }
+    }
+
+    /** Closes the package view and shows the terminal with pip's output. */
+    fun showPipOutput() {
+        dialog = null
+        panelOpen = true
     }
 
     // ------------------------------------------------------------------ misc

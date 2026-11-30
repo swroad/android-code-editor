@@ -333,16 +333,63 @@ private fun NoFolder(vm: IdeViewModel) {
     }
 }
 
+private const val RECENT_COLLAPSED = 3
+
+/**
+ * Recently opened folders and files. Only the newest few show; a long press on the section title
+ * (or the "더 보기" row) unfolds the rest, and another long press folds it again.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 private fun LazyListScope.recentSection(vm: IdeViewModel, onOpened: () -> Unit) {
-    val folders = vm.settings.recentFolders.filter { it != vm.workspace?.key }
-    val files = vm.settings.recentFiles
-    if (folders.isEmpty() && files.isEmpty()) return
-    item {
+    val folders = vm.settings.recentFolders.filter { it != vm.workspace?.key }.take(6)
+    val files = vm.settings.recentFiles.take(10)
+    val all = folders.map { it to true } + files.map { it to false }
+    if (all.isEmpty()) return
+    val expanded = vm.recentExpanded
+    val shown = if (expanded) all else all.take(RECENT_COLLAPSED)
+    val hidden = all.size - shown.size
+    item(key = "recent-header") {
+        val colors = LocalVsColors.current
         Spacer(Modifier.height(12.dp))
-        SectionLabel("최근 항목", Modifier.height(28.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .combinedClickable(onClick = {}, onLongClick = { vm.recentExpanded = !expanded }),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionLabel("최근 항목", Modifier.weight(1f)) {
+                if (all.size > RECENT_COLLAPSED) {
+                    Text(
+                        if (expanded) "길게 눌러 접기" else "길게 눌러 ${hidden}개 더",
+                        color = colors.descriptionFg, fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp),
+                    )
+                    CodiconIcon(if (expanded) Codicon.CHEVRON_UP else Codicon.CHEVRON_DOWN, tint = colors.descriptionFg, size = 14.dp)
+                    Spacer(Modifier.width(6.dp))
+                }
+            }
+        }
     }
-    items(folders.take(6), key = { "rf:$it" }) { key -> RecentRow(vm, key, true) { vm.openRecent(key) } }
-    items(files.take(10), key = { "rfile:$it" }) { key -> RecentRow(vm, key, false) { vm.openRecent(key); onOpened() } }
+    items(shown, key = { (key, folder) -> (if (folder) "rf:" else "rfile:") + key }) { (key, folder) ->
+        RecentRow(vm, key, folder) {
+            vm.openRecent(key)
+            if (!folder) onOpened()
+        }
+    }
+    if (hidden > 0) {
+        item(key = "recent-more") {
+            val colors = LocalVsColors.current
+            Text(
+                "… ${hidden}개 더 보기",
+                color = colors.linkFg,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(onClick = { vm.recentExpanded = true }, onLongClick = { vm.recentExpanded = true })
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
 }
 
 @Composable

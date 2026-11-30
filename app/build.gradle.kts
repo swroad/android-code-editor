@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -183,9 +185,31 @@ val pythonJniLibs by tasks.registering(GeneratedDirTask::class) {
     }
 }
 
-/** assets: Python standard library, TinyCC headers/runtime sources, Java boot class path. */
+// pip is not part of the Android Python build; its wheel can run straight from the file
+// ("python pip.whl/pip install ...") and installs itself into the user's site-packages.
+val pipVersion = "26.3"
+val pipSha256 = "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13"
+
+val downloadPip by tasks.registering {
+    val wheel = layout.buildDirectory.file("pip/pip-$pipVersion-py3-none-any.whl")
+    inputs.property("sha256", pipSha256)
+    outputs.file(wheel)
+    doLast {
+        val file = wheel.get().asFile
+        fun sha256(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        if (file.exists() && sha256(file) == pipSha256) return@doLast
+        file.parentFile.mkdirs()
+        val url = URI("https://files.pythonhosted.org/packages/py3/p/pip/pip-$pipVersion-py3-none-any.whl").toURL()
+        url.openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+        check(sha256(file) == pipSha256) { "pip wheel checksum mismatch" }
+    }
+}
+
+/** assets: Python standard library, pip, TinyCC headers/runtime sources, Java boot class path. */
 val runtimeAssets by tasks.registering(GeneratedDirTask::class) {
-    dependsOn(preparePythonRuntime)
+    dependsOn(preparePythonRuntime, downloadPip)
+    val pipWheelFile = layout.buildDirectory.file("pip/pip-$pipVersion-py3-none-any.whl")
+    inputs.file(pipWheelFile)
     val pyDir = layout.buildDirectory.dir("pyruntime")
     val tccSrc = rootProject.layout.projectDirectory.dir("third_party/tinycc")
     val stubsDir = layout.projectDirectory.dir("stubs")
@@ -209,6 +233,7 @@ val runtimeAssets by tasks.registering(GeneratedDirTask::class) {
         appAbis.forEach { abi ->
             zipDirectory(pyDir.get().dir("$abi/lib-dynload/$abi").asFile, File(runtime, "python-lib-dynload-$abi.zip"))
         }
+        pipWheelFile.get().asFile.copyTo(File(runtime, "pip.whl"), overwrite = true)
 
         // --- TinyCC: compiler headers, runtime library sources and bionic headers from the NDK ---
         val ndkSysroot = File(sdkDir, "ndk/$ndkVersionUsed/toolchains/llvm/prebuilt").listFiles()!!

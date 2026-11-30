@@ -37,6 +37,26 @@ object Runtimes {
     fun binDir(context: Context) = File(context.filesDir, "bin")
     fun shellRc(context: Context) = File(runtimeDir(context), "shell/pocketrc.sh")
 
+    /** The bundled pip wheel; pip can run straight from it ("python pip.whl/pip ..."). */
+    fun pipWheel(context: Context) = File(pythonHome(context), "pip.whl")
+
+    /**
+     * Packages installed with pip go here ("pip install --user"), outside runtime/, so they stay
+     * when the app is updated and the runtime unpacked again.
+     */
+    fun pythonUserBase(context: Context) = File(context.filesDir, "python-user")
+    fun userSitePackages(context: Context) = File(pythonUserBase(context), "lib/python$PYTHON_VERSION/site-packages")
+
+    /** Extra package index with Android builds of packages that have C code (numpy and others). */
+    const val ANDROID_INDEX = "https://chaquo.com/pypi-13.1"
+
+    fun useAndroidIndex(context: Context): Boolean =
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("pipAndroidIndex", true)
+
+    /** python [args] with the bundled interpreter. */
+    fun pythonArgs(context: Context, args: List<String>): List<String> =
+        launcherPrefix(context) + listOf(python(context).absolutePath) + args
+
     // Command lines. argv[0] must be the absolute path of the executable: CPython derives
     // sys.executable from it, and on Android an empty sys.executable sends stdout to logcat.
 
@@ -82,14 +102,25 @@ object Runtimes {
         env["TERM"] = "xterm-256color"
         env["COLORTERM"] = "truecolor"
         env["LANG"] = "en_US.UTF-8"
-        env["PATH"] = listOf(binDir(context).absolutePath, "/system/bin", "/system/xbin", env["PATH"])
+        env["PATH"] = listOf(binDir(context).absolutePath, File(pythonUserBase(context), "bin").absolutePath, "/system/bin", "/system/xbin", env["PATH"])
             .filterNot { it.isNullOrEmpty() }.joinToString(":")
         env["LD_LIBRARY_PATH"] = native
         env["PYTHONHOME"] = pythonHome(context).absolutePath
         env["PYTHONPYCACHEPREFIX"] = File(context.cacheDir, "pycache").absolutePath
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUTF8"] = "1"
-        caBundle(context).takeIf { it.exists() }?.let { env["SSL_CERT_FILE"] = it.absolutePath }
+        caBundle(context).takeIf { it.exists() }?.let {
+            env["SSL_CERT_FILE"] = it.absolutePath
+            env["PIP_CERT"] = it.absolutePath
+        }
+        // pip: install into the user site, no update nagging, cache in the app's cache folder.
+        env["PYTHONUSERBASE"] = pythonUserBase(context).absolutePath
+        env["PIP_USER"] = "1"
+        env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
+        env["PIP_NO_WARN_SCRIPT_LOCATION"] = "1"
+        env["PIP_CACHE_DIR"] = File(context.cacheDir, "pip").absolutePath
+        env["PIP_ROOT_USER_ACTION"] = "ignore"
+        if (useAndroidIndex(context)) env["PIP_EXTRA_INDEX_URL"] = ANDROID_INDEX
         env["POCKET_NATIVE_DIR"] = native
         return env.map { (k, v) -> "$k=$v" }.toTypedArray()
     }
@@ -132,6 +163,7 @@ object Runtimes {
             // Newer Android versions may require loaded native code to be read-only.
             dynload.listFiles()?.forEach { it.setReadOnly() }
             writeCaBundle(caBundle(context))
+            copyAsset(context, "runtime/pip.whl", pipWheel(context))
             markCurrent(context, home)
         }
     }
@@ -159,6 +191,29 @@ object Runtimes {
             }
         } catch (e: Exception) {
             target.delete()
+        }
+    }
+
+    /** True once pip is installed in the user site (see [ensurePip]). */
+    fun hasPip(context: Context) = File(userSitePackages(context), "pip/__init__.py").exists()
+
+    /**
+     * Installs pip from the bundled wheel into the user site on first use, so "python -m pip"
+     * works everywhere (shell, programs, the package view). Later pip upgrades stay there.
+     */
+    suspend fun ensurePip(context: Context, log: (String) -> Unit) = withContext(Dispatchers.IO) {
+        ensurePython(context, log)
+        mutex.withLock {
+            if (hasPip(context)) return@withLock
+            log("pip을 설치하는 중... (처음 한 번만)")
+            val wheel = pipWheel(context).absolutePath
+            val cmd = pythonArgs(context, listOf("$wheel/pip", "install", "--user", "--no-index", "--no-deps", "--no-compile", wheel))
+            val p = ProcessBuilder(cmd).redirectErrorStream(true).apply {
+                environment().clear()
+                environment().putAll(environment(context).associate { it.substringBefore('=') to it.substringAfter('=') })
+            }.start()
+            val out = p.inputStream.bufferedReader().readText()
+            if (p.waitFor() != 0 || !hasPip(context)) throw IOException("pip을 설치하지 못했어요:\n$out")
         }
     }
 
@@ -254,6 +309,13 @@ object Runtimes {
                 cc() { tcc "${'$'}@"; }
                 python() { $pre"${python(context).absolutePath}" "${'$'}@"; }
                 python3() { $pre"${python(context).absolutePath}" "${'$'}@"; }
+                pip() {
+                  [ -f "${userSitePackages(context).absolutePath}/pip/__init__.py" ] ||
+                    python "${pipWheel(context).absolutePath}/pip" install -q --user --no-index --no-deps --no-compile "${pipWheel(context).absolutePath}" ||
+                    return 1
+                  python -m pip "${'$'}@"
+                }
+                pip3() { pip "${'$'}@"; }
                 qjs() { $pre"${qjs(context).absolutePath}" --std "${'$'}@"; }
                 node() { qjs "${'$'}@"; }
                 PS1='${'$'}PWD ${'$'} '
