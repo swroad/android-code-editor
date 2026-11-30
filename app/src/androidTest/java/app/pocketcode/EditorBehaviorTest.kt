@@ -188,6 +188,8 @@ class EditorBehaviorTest {
     @Test
     fun verticalSwipesDoNotCatchAtTheLeftEdge() {
         val e = newEditor("long.py", (1..300).joinToString("\n") { "value_$it = $it  # a fairly long line so the code can scroll sideways too" })
+        // Touch handling talks to the parent view, so the editor needs one.
+        onMain { android.widget.FrameLayout(context).addView(e) }
         laidOut(e, 700, 1000)
         assertEquals(0, onMain { e.offsetX })
         val start = android.os.SystemClock.uptimeMillis()
