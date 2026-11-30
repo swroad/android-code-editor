@@ -318,6 +318,49 @@ class EditorBehaviorTest {
         assertTrue(total > 750)
     }
 
+    /**
+     * At the left or right edge only up/down moves, except a swipe towards the free side, which
+     * scrolls sideways.
+     */
+    @Test
+    fun edgesOnlyAllowSidewaysTowardsTheFreeSide() {
+        val e = newEditor("wide.py", (1..200).joinToString("\n") { "value_$it = $it  # " + "a long comment that runs far to the right ".repeat(4) })
+        onMain { android.widget.FrameLayout(context).addView(e) }
+        laidOut(e, 700, 1000)
+        /** A mostly sideways swipe: [dx] per step, a little up/down wobble. */
+        fun swipe(dx: Float) {
+            val start = android.os.SystemClock.uptimeMillis()
+            var x = 350f
+            var y = 500f
+            fun send(action: Int, t: Long) = onMain {
+                val ev = MotionEvent.obtain(start, start + t, action, x, y, 0)
+                e.dispatchTouchEvent(ev)
+                ev.recycle()
+                e.computeScroll()
+            }
+            send(MotionEvent.ACTION_DOWN, 0)
+            for (i in 1..20) { x += dx; y += if (i % 2 == 0) 3f else -3f; send(MotionEvent.ACTION_MOVE, i * 8L) }
+            send(MotionEvent.ACTION_UP, 21 * 8L)
+            onMain { e.scroller.forceFinished(true) }
+        }
+        val maxX = onMain { e.scrollMaxX }
+        assertTrue("lines are wider than the screen", maxX > 100)
+
+        // Left edge: pushing further right does nothing sideways; pulling left scrolls.
+        swipe(+12f)
+        assertEquals(0, onMain { e.offsetX })
+        swipe(-12f)
+        val moved = onMain { e.offsetX }
+        assertTrue("a swipe towards the free side scrolls sideways ($moved px)", moved > 100)
+
+        // Right edge: the same the other way round.
+        onMain { e.scroller.startScroll(e.offsetX, e.offsetY, maxX - e.offsetX, 0, 0); e.scroller.abortAnimation() }
+        swipe(-12f)
+        assertEquals(maxX, onMain { e.offsetX })
+        swipe(+12f)
+        assertTrue("a swipe away from the right edge scrolls back", onMain { e.offsetX } < maxX - 100)
+    }
+
     @Test
     fun volumeKeysMoveTheCursor() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
