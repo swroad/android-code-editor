@@ -207,10 +207,12 @@ object Runtimes {
             if (hasPip(context)) return@withLock
             log("pip을 설치하는 중... (처음 한 번만)")
             val wheel = pipWheel(context).absolutePath
-            val cmd = pythonArgs(context, listOf("$wheel/pip", "install", "--user", "--no-index", "--no-deps", "--no-compile", wheel))
+            // The wheel is a zip on PYTHONPATH, so "python -m pip" imports pip from it.
+            val cmd = pythonArgs(context, listOf("-m", "pip", "install", "--user", "--no-index", "--no-deps", "--no-compile", wheel))
             val p = ProcessBuilder(cmd).redirectErrorStream(true).apply {
                 environment().clear()
                 environment().putAll(environment(context).associate { it.substringBefore('=') to it.substringAfter('=') })
+                environment()["PYTHONPATH"] = wheel
             }.start()
             val out = p.inputStream.bufferedReader().readText()
             if (p.waitFor() != 0 || !hasPip(context)) throw IOException("pip을 설치하지 못했어요:\n$out")
@@ -311,7 +313,7 @@ object Runtimes {
                 python3() { $pre"${python(context).absolutePath}" "${'$'}@"; }
                 pip() {
                   [ -f "${userSitePackages(context).absolutePath}/pip/__init__.py" ] ||
-                    python "${pipWheel(context).absolutePath}/pip" install -q --user --no-index --no-deps --no-compile "${pipWheel(context).absolutePath}" ||
+                    PYTHONPATH="${pipWheel(context).absolutePath}" python -m pip install -q --user --no-index --no-deps --no-compile "${pipWheel(context).absolutePath}" ||
                     return 1
                   python -m pip "${'$'}@"
                 }
