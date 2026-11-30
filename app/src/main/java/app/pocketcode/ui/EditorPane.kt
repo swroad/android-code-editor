@@ -86,7 +86,7 @@ private fun EditorHost(vm: IdeViewModel, doc: EditorDocument) {
     )
     // Re-apply settings when they change while this editor is visible.
     val s = vm.settings
-    LaunchedEffect(s.fontSize, s.tabSize, s.wordWrap, s.lineNumbers, s.insertSpaces, s.autoComplete, s.pinchZoom, doc.readOnly) {
+    LaunchedEffect(s.fontSize, s.tabSize, s.wordWrap, s.lineNumbers, s.insertSpaces, s.autoComplete, s.pinchZoom, s.stickyScroll, doc.readOnly) {
         doc.editor?.let { EditorFactory.applySettings(context, it, doc, vm.settings) }
     }
 }

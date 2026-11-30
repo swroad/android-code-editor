@@ -17,6 +17,7 @@ import app.pocketcode.editor.TextMate
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -213,6 +214,12 @@ class EditorBehaviorTest {
         val offsetY = onMain { e.offsetY }
         assertTrue("vertical scroll caught: moved $offsetY px of ~400", offsetY >= 300)
         assertEquals("a vertical swipe scrolled sideways", 0, onMain { e.offsetX })
+    }
+
+    @Test
+    fun stickyScrollIsOffByDefault() {
+        val e = newEditor("t.py", "def f():\n    if True:\n        pass\n")
+        assertFalse("enclosing block lines stay pinned at the top while scrolling", onMain { e.props.stickyScroll })
     }
 
     @Test

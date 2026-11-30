@@ -29,7 +29,6 @@ object EditorFactory {
             boldMatchingDelimiters = false
             autoIndent = true
             deleteEmptyLineFast = false
-            stickyScroll = true
             overScrollEnabled = false
         }
         applySettings(context, editor, doc, settings)
@@ -55,6 +54,8 @@ object EditorFactory {
         editor.isWordwrap = settings.wordWrap
         editor.isLineNumberEnabled = settings.lineNumbers
         editor.isScalable = settings.pinchZoom
+        // VS Code's sticky scroll: the first lines of the blocks you are inside stay pinned at the top.
+        editor.props.stickyScroll = settings.stickyScroll
         editor.isEditable = !doc.readOnly
         editor.setEditorLanguage(
             TextMate.createLanguage(context, doc.language, settings.tabSize, settings.insertSpaces, settings.autoComplete),

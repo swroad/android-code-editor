@@ -221,6 +221,7 @@ private fun SettingsDialog(vm: IdeViewModel) {
                 SwitchSetting("공백으로 들여쓰기 (${s.tabSize}칸)", s.insertSpaces) { s.insertSpaces = it; vm.applyEditorSettings() }
                 SwitchSetting("자동 완성", s.autoComplete) { s.autoComplete = it; vm.applyEditorSettings() }
                 SwitchSetting("두 손가락으로 확대/축소", s.pinchZoom) { s.pinchZoom = it; vm.applyEditorSettings() }
+                SwitchSetting("스크롤할 때 블록 첫 줄 위에 고정", s.stickyScroll) { s.stickyScroll = it; vm.applyEditorSettings() }
                 SwitchSetting("키보드 위 기호 줄", s.symbolBar) { s.symbolBar = it }
                 SwitchSetting("볼륨 버튼으로 커서 이동 (− 앞으로, + 뒤로)", s.volumeKeysMoveCursor) { s.volumeKeysMoveCursor = it }
                 if (s.volumeKeysMoveCursor) {

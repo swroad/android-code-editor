@@ -24,6 +24,8 @@ class Settings(context: Context) {
     var symbolBar by boolPref("symbolBar", true)
     var autoComplete by boolPref("autoComplete", true)
     var pinchZoom by boolPref("pinchZoom", true)
+    /** Pin the first lines of the enclosing blocks at the top while scrolling (VS Code "sticky scroll"). */
+    var stickyScroll by boolPref("stickyScrollPinned", false)
     /** Comments in gray instead of the theme's color (green in VS Code's themes). */
     var grayComments by boolPref("grayComments", true)
     var keepScreenOn by boolPref("keepScreenOn", false)
