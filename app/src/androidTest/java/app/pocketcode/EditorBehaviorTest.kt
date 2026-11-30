@@ -363,6 +363,45 @@ class EditorBehaviorTest {
     }
 
     @Test
+    fun completionIsSmallAndClosesWhenTheCursorMoves() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: IdeViewModel
+            lateinit var activity: MainActivity
+            scenario.onActivity { activity = it; vm = ViewModelProvider(it)[IdeViewModel::class.java] }
+            val deadline = System.currentTimeMillis() + 20_000
+            while (onMain { vm.children.values.flatten().none { it.name == "hello.py" } } && System.currentTimeMillis() < deadline) Thread.sleep(200)
+            val entry = onMain { vm.children.values.flatten().first { it.name == "hello.py" } }
+            onMain { vm.openEntry(entry) }
+            while (onMain { vm.activeDoc?.editor?.isShown } != true && System.currentTimeMillis() < deadline) Thread.sleep(200)
+            val editor = onMain { vm.activeDoc!!.editor!! as PocketCodeEditor }
+            val completion = onMain {
+                editor.getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java) as app.pocketcode.editor.PocketCompletion
+            }
+            onMain {
+                editor.setSelection(0, 0)
+                editor.commitText("pri")
+            }
+            val until = System.currentTimeMillis() + 10_000
+            while (onMain { !completion.isShowing } && System.currentTimeMillis() < until) Thread.sleep(100)
+            assertTrue("the completion list did not open", onMain { completion.isShowing })
+            val rowHeight = onMain { editor.rowHeight }
+            val height = onMain { completion.height }
+            assertTrue("list is at most 5 rows of about a line each: $height px, row $rowHeight px", height <= rowHeight * 1.15 * 5 + 2 || height <= 28 * onMain { editor.dpUnit } * 5 + 2)
+            assertTrue("list is narrower than the editor", onMain { completion.width < editor.width })
+
+            // Moving the cursor (volume key) closes it.
+            onMain { vm.settings.volumeKeysMoveCursor = true }
+            onMain {
+                activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP))
+                activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_VOLUME_UP))
+            }
+            Thread.sleep(300)
+            assertFalse("moving the cursor closes the list", onMain { completion.isShowing })
+            onMain { editor.undo(); editor.undo() }
+        }
+    }
+
+    @Test
     fun volumeKeysMoveTheCursor() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var vm: IdeViewModel

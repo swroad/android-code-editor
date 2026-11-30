@@ -133,6 +133,16 @@ class MainActivity : ComponentActivity(), PlatformActions {
 
     // ---------------------------------------------------------------- keyboard shortcuts
 
+    /** A touch anywhere but on the code closes the completion list (it is a separate window). */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            val editor = vm.activeDoc?.editor as? app.pocketcode.editor.PocketCodeEditor
+            (editor?.getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java) as? app.pocketcode.editor.PocketCompletion)
+                ?.onTouchOutsideList(ev)
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (handleVolumeKey(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN && handleShortcut(event)) return true

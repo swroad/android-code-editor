@@ -7,6 +7,7 @@ import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 
 /** Creates and configures Sora [CodeEditor] views. */
 object EditorFactory {
@@ -14,6 +15,7 @@ object EditorFactory {
     fun create(context: Context, doc: EditorDocument, settings: Settings, onEdit: (EditorDocument) -> Unit): CodeEditor {
         TextMate.ensureInitialized(context)
         val editor = PocketCodeEditor(context)
+        editor.replaceComponent(EditorAutoCompletion::class.java, PocketCompletion(editor))
         editor.colorScheme = PocketColorScheme(ThemeRegistry.getInstance())
         editor.typefaceText = Typeface.MONOSPACE
         editor.typefaceLineNumber = Typeface.MONOSPACE

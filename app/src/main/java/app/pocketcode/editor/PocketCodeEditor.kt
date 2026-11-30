@@ -166,7 +166,9 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
         if ((keyCode == android.view.KeyEvent.KEYCODE_ENTER || keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER) &&
             !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed &&
-            isEditable && props.autoIndent && !cursor.isSelected && !inCommentLine()
+            isEditable && props.autoIndent && !cursor.isSelected && !inCommentLine() &&
+            // With the completion list open, Enter picks the highlighted suggestion.
+            !getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java).isShowing
         ) {
             enterWithIndent()
             ensureSelectionVisible()
