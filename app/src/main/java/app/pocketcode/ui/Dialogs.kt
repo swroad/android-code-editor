@@ -213,6 +213,7 @@ private fun SettingsDialog(vm: IdeViewModel) {
                         Text(theme.displayName, fontSize = 14.sp)
                     }
                 }
+                SwitchSetting("주석을 회색으로", s.grayComments) { vm.setGrayComments(it) }
                 SettingHeader("편집기")
                 SliderSetting("글꼴 크기", s.fontSize, 9f..28f) { s.fontSize = it; vm.applyEditorSettings() }
                 SwitchSetting("자동 줄 바꿈", s.wordWrap) { s.wordWrap = it; vm.applyEditorSettings() }

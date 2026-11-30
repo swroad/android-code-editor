@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -21,6 +22,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /** Typing behavior and colors of the code editor. */
 @RunWith(AndroidJUnit4::class)
@@ -150,6 +152,65 @@ class EditorBehaviorTest {
         var changed = 0
         for (x in left until right) for (y in top until bottom) if (plain.getPixel(x, y) != marked.getPixel(x, y)) changed++
         assertTrue("the matching bracket is not marked at all", changed > 0)
+    }
+
+    private fun laidOut(e: CodeEditor, w: Int, h: Int) = onMain {
+        e.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        e.layout(0, 0, w, h)
+    }
+
+    @Test
+    fun commentsAreGray() {
+        val e = newEditor("t.py", "# a comment here\nx = 1\n")
+        onMain { e.setTextSize(24f) }
+        laidOut(e, 800, 300)
+        Thread.sleep(500)
+        val bmp = onMain { Bitmap.createBitmap(800, 300, Bitmap.Config.ARGB_8888).also { e.draw(Canvas(it)) } }
+        val left = onMain { e.measureTextRegionOffset() }.toInt()
+        val top = onMain { e.getRowTop(0) }
+        val bottom = onMain { e.getRowBottom(0) }
+        fun near(c: Int, rgb: Int) = abs(Color.red(c) - Color.red(rgb)) + abs(Color.green(c) - Color.green(rgb)) + abs(Color.blue(c) - Color.blue(rgb)) < 30
+        var gray = 0
+        var green = 0
+        for (x in left until 800) for (y in top until bottom) {
+            val c = bmp.getPixel(x, y)
+            if (near(c, 0x8C8C8C)) gray++
+            if (near(c, 0x6A9955)) green++
+        }
+        assertTrue("no gray comment pixels", gray > 20)
+        assertEquals("comment still drawn in VS Code green", 0, green)
+    }
+
+    /**
+     * A mostly vertical swipe whose finger wobbles sideways must scroll the whole way down, also
+     * when the code is scrolled all the way left (Sora picked the direction per move event).
+     */
+    @Test
+    fun verticalSwipesDoNotCatchAtTheLeftEdge() {
+        val e = newEditor("long.py", (1..300).joinToString("\n") { "value_$it = $it  # a fairly long line so the code can scroll sideways too" })
+        laidOut(e, 700, 1000)
+        assertEquals(0, onMain { e.offsetX })
+        val start = android.os.SystemClock.uptimeMillis()
+        var x = 350f
+        var y = 900f
+        fun send(action: Int, t: Long) = onMain {
+            val ev = MotionEvent.obtain(start, start + t, action, x, y, 0)
+            e.dispatchTouchEvent(ev)
+            ev.recycle()
+            e.computeScroll()
+        }
+        send(MotionEvent.ACTION_DOWN, 0)
+        // 50 small steps up; every step also wobbles sideways by more than it moves down.
+        for (i in 1..50) {
+            x += if (i % 2 == 1) 12f else -10f
+            y -= 8f
+            send(MotionEvent.ACTION_MOVE, i * 8L)
+        }
+        send(MotionEvent.ACTION_UP, 51 * 8L)
+        onMain { e.computeScroll() }
+        val offsetY = onMain { e.offsetY }
+        assertTrue("vertical scroll caught: moved $offsetY px of ~400", offsetY >= 300)
+        assertEquals("a vertical swipe scrolled sideways", 0, onMain { e.offsetX })
     }
 
     @Test

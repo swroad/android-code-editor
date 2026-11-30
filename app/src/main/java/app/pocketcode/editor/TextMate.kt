@@ -10,6 +10,9 @@ import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
 import org.eclipse.tm4e.core.registry.IThemeSource
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
 
 /** Loads VS Code grammars and themes (bundled in assets/textmate) into Sora Editor's registries. */
 object TextMate {
@@ -28,16 +31,17 @@ object TextMate {
     }
 
     /** Parses and registers a theme. Safe to call off the main thread. */
-    fun loadTheme(context: Context, themeId: String, dark: Boolean) {
+    fun loadTheme(context: Context, themeId: String, dark: Boolean, grayComments: Boolean = true) {
         ensureInitialized(context)
+        val name = themeName(themeId, grayComments)
         synchronized(this) {
-            if (themeId in loadedThemes) return
+            if (name in loadedThemes) return
             val path = "textmate/themes/$themeId.json"
-            val source = IThemeSource.fromInputStream(
-                FileProviderRegistry.getInstance().tryGetInputStream(path), path, null,
-            )
-            ThemeRegistry.getInstance().loadTheme(ThemeModel(source, themeId).apply { isDark = dark }, false)
-            loadedThemes += themeId
+            val json = FileProviderRegistry.getInstance().tryGetInputStream(path)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+            val text = if (grayComments) withGrayComments(json, dark) else json
+            val source = IThemeSource.fromInputStream(ByteArrayInputStream(text.toByteArray()), path, null)
+            ThemeRegistry.getInstance().loadTheme(ThemeModel(source, name).apply { isDark = dark }, false)
+            loadedThemes += name
         }
     }
 
@@ -45,8 +49,46 @@ object TextMate {
      * Makes a loaded theme current. Editors using TextMateColorScheme repaint, so call this on the
      * main thread.
      */
-    fun setTheme(themeId: String) {
-        ThemeRegistry.getInstance().setTheme(themeId)
+    fun setTheme(themeId: String, grayComments: Boolean = true) {
+        ThemeRegistry.getInstance().setTheme(themeName(themeId, grayComments))
+    }
+
+    private fun themeName(themeId: String, grayComments: Boolean) = if (grayComments) "$themeId+gray-comments" else themeId
+
+    /** Gray comments, readable on the theme's background (VS Code themes color them green). */
+    fun commentGray(dark: Boolean): String = if (dark) "#8C8C8C" else "#737373"
+
+    /**
+     * Recolors comments like VS Code's editor.tokenColorCustomizations would: every rule that
+     * styles a comment scope gets the gray foreground, and a final rule covers the rest.
+     */
+    internal fun withGrayComments(json: String, dark: Boolean): String {
+        val gray = commentGray(dark)
+        val theme = JSONObject(json)
+        val rules = theme.optJSONArray("tokenColors") ?: JSONArray().also { theme.put("tokenColors", it) }
+        fun isComment(scope: String) = scope.trim().split(' ').last().let {
+            it == "comment" || it.startsWith("comment.") || it.startsWith("punctuation.definition.comment") || it == "string.comment"
+        }
+        for (i in 0 until rules.length()) {
+            val rule = rules.optJSONObject(i) ?: continue
+            val scopes = when (val sc = rule.opt("scope")) {
+                is String -> sc.split(',')
+                is JSONArray -> List(sc.length()) { sc.optString(it) }
+                else -> emptyList()
+            }
+            val settings = rule.optJSONObject("settings") ?: continue
+            if (scopes.isNotEmpty() && scopes.all(::isComment) && settings.has("foreground")) settings.put("foreground", gray)
+        }
+        rules.put(
+            JSONObject()
+                .put("name", "Pocket Code: gray comments")
+                .put(
+                    "scope",
+                    JSONArray(listOf("comment", "punctuation.definition.comment", "comment.block.documentation", "string.comment")),
+                )
+                .put("settings", JSONObject().put("foreground", gray)),
+        )
+        return theme.toString()
     }
 
     fun createLanguage(context: Context, language: LanguageId, tabSize: Int, insertSpaces: Boolean, autoComplete: Boolean): Language {
