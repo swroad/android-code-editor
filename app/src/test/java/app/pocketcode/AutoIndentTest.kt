@@ -55,4 +55,19 @@ class AutoIndentTest {
         assertEquals(Enter("\n\t\t", ""), AutoIndent.onEnter(LanguageId.Python, "\tif a:", "", "\t", 4))
         assertEquals("\t", AutoIndent.dedent("\t\t", "\t", 4))
     }
+
+    @Test
+    fun backspaceRemovesOneIndentLevel() {
+        assertEquals(4, AutoIndent.backspaceWidth("        ", unit, 4))
+        assertEquals(4, AutoIndent.backspaceWidth("    ", unit, 4))
+        // Off a stop: back to the previous stop.
+        assertEquals(2, AutoIndent.backspaceWidth("      ", unit, 4))
+        assertEquals(1, AutoIndent.backspaceWidth(" ", unit, 4))
+        // Not in the indentation: one character.
+        assertEquals(1, AutoIndent.backspaceWidth("    x = ", unit, 4))
+        assertEquals(1, AutoIndent.backspaceWidth("", unit, 4))
+        assertEquals(2, AutoIndent.backspaceWidth("    ", "  ", 2))
+        // With tab indentation a tab is one character anyway; leftover spaces go by tab size.
+        assertEquals(1, AutoIndent.backspaceWidth("\t\t", "\t", 4))
+    }
 }

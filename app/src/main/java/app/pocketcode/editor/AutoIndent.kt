@@ -87,4 +87,16 @@ object AutoIndent {
         }
         return Enter("\n" + base, "")
     }
+
+    /**
+     * How many characters Backspace removes when [beforeCursor] is the text left of the cursor:
+     * inside the leading spaces of a line, back to the previous indentation stop (one level);
+     * otherwise 1.
+     */
+    fun backspaceWidth(beforeCursor: String, unit: String, tabSize: Int): Int {
+        if (beforeCursor.isEmpty() || !beforeCursor.all { it == ' ' }) return 1
+        val step = if (unit == "\t" || unit.isEmpty()) tabSize else unit.length
+        if (step <= 1) return 1
+        return (beforeCursor.length - 1) % step + 1
+    }
 }

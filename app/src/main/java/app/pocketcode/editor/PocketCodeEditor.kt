@@ -197,6 +197,16 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
     }
 
     override fun deleteText() {
+        // Backspace in the indentation removes one level, like VS Code (useTabStops).
+        if (!cursor.isSelected && isEditable) {
+            val line = cursor.leftLine
+            val col = cursor.leftColumn
+            val remove = AutoIndent.backspaceWidth(text.getLineString(line).substring(0, col), indentUnit, tabWidth)
+            if (remove > 1) {
+                text.delete(line, col - remove, line, col)
+                return
+            }
+        }
         if (!cursor.isSelected && props.symbolPairAutoCompletion) {
             val line = cursor.leftLine
             val col = cursor.leftColumn

@@ -245,6 +245,14 @@ class EditorBehaviorTest {
         py.pressEnter()
         assertEquals("if x > 0:\n    y = 1\n    while True:\n        break\n    else:\n        ", py.content())
 
+        // Backspace in the indentation removes a whole level at a time.
+        py.type("x")
+        onMain { py.deleteText() }
+        onMain { py.deleteText() }
+        assertEquals("if x > 0:\n    y = 1\n    while True:\n        break\n    else:\n    ", py.content())
+        onMain { py.deleteText() }
+        assertEquals("if x > 0:\n    y = 1\n    while True:\n        break\n    else:\n", py.content())
+
         val c = newEditor("t.c")
         c.type("struct point ")
         c.type("{")
