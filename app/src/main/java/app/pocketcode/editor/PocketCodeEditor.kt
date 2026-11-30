@@ -141,11 +141,6 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
             enterWithIndent()
             return
         }
-        if (applySymbolCompletion && text.length == 1 && text[0] == ':' && languageId == LanguageId.Python && !cursor.isSelected) {
-            super.commitText(text, applyAutoIndent, applySymbolCompletion)
-            dedentPythonKeywordLine()
-            return
-        }
         if (applySymbolCompletion && props.symbolPairAutoCompletion && text.length == 1 && !cursor.isSelected) {
             val ch = text[0]
             if (ch in OVERTYPE) {
@@ -197,17 +192,6 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
             val lines = enter.beforeCursor.count { it == '\n' }
             setSelection(line + lines, enter.beforeCursor.substringAfterLast('\n').length)
         }
-    }
-
-    private fun dedentPythonKeywordLine() {
-        val line = cursor.leftLine
-        val lineText = text.getLineString(line)
-        var prev = line - 1
-        while (prev >= 0 && text.getLineString(prev).isBlank()) prev--
-        val previous = if (prev >= 0) text.getLineString(prev) else null
-        val newIndent = AutoIndent.pythonDedentAfterColon(lineText, previous, indentUnit, tabWidth) ?: return
-        val oldIndent = AutoIndent.leadingWhitespace(lineText)
-        text.replace(line, 0, line, oldIndent.length, newIndent)
     }
 
     override fun deleteText() {

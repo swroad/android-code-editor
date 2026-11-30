@@ -18,7 +18,6 @@ object AutoIndent {
 
     private val CLOSERS = mapOf('{' to '}', '(' to ')', '[' to ']')
     private val PYTHON_EXITS = setOf("return", "pass", "break", "continue", "raise")
-    private val PYTHON_DEDENT_KEYWORDS = Regex("""^(else|elif\b.*|except\b.*|finally|case\b.*)\s*:$""")
     private val HTML_VOID = setOf(
         "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
     )
@@ -87,18 +86,5 @@ object AutoIndent {
             else -> {}
         }
         return Enter("\n" + base, "")
-    }
-
-    /**
-     * After typing the `:` of `else:`, `elif ...:`, `except ...:`, `finally:` or `case ...:` in
-     * Python, the indentation that line should get, or null to leave it. It goes back one level
-     * when the line still sits at the indentation of the block body above it.
-     */
-    fun pythonDedentAfterColon(line: String, previousCodeLine: String?, unit: String, tabSize: Int): String? {
-        val indent = leadingWhitespace(line)
-        if (indent.isEmpty() || previousCodeLine == null) return null
-        if (!PYTHON_DEDENT_KEYWORDS.matches(stripPythonComment(line).trim())) return null
-        if (width(leadingWhitespace(previousCodeLine), tabSize) < width(indent, tabSize)) return null
-        return dedent(indent, unit, tabSize)
     }
 }

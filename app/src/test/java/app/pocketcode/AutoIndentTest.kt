@@ -4,7 +4,6 @@ import app.pocketcode.editor.AutoIndent
 import app.pocketcode.editor.AutoIndent.Enter
 import app.pocketcode.editor.LanguageId
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AutoIndentTest {
@@ -55,16 +54,5 @@ class AutoIndentTest {
     fun tabs() {
         assertEquals(Enter("\n\t\t", ""), AutoIndent.onEnter(LanguageId.Python, "\tif a:", "", "\t", 4))
         assertEquals("\t", AutoIndent.dedent("\t\t", "\t", 4))
-    }
-
-    @Test
-    fun pythonElseGoesBackALevel() {
-        assertEquals("", AutoIndent.pythonDedentAfterColon("    else:", "    x = 1", unit, 4))
-        assertEquals("    ", AutoIndent.pythonDedentAfterColon("        elif b > 2:", "        y()", unit, 4))
-        assertEquals("", AutoIndent.pythonDedentAfterColon("    except ValueError as e:", "    int(s)", unit, 4))
-        // Already dedented by hand, or the first line of a block: unchanged.
-        assertNull(AutoIndent.pythonDedentAfterColon("else:", "    x = 1", unit, 4))
-        assertNull(AutoIndent.pythonDedentAfterColon("    case 1:", "match x:", unit, 4))
-        assertNull(AutoIndent.pythonDedentAfterColon("    if a:", "    x = 1", unit, 4))
     }
 }
