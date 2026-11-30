@@ -369,16 +369,18 @@ class EditorBehaviorTest {
             lateinit var activity: MainActivity
             scenario.onActivity { activity = it; vm = ViewModelProvider(it)[IdeViewModel::class.java] }
             val deadline = System.currentTimeMillis() + 20_000
-            while (onMain { vm.children.values.flatten().none { it.name == "hello.py" } } && System.currentTimeMillis() < deadline) Thread.sleep(200)
-            val entry = onMain { vm.children.values.flatten().first { it.name == "hello.py" } }
-            onMain { vm.openEntry(entry) }
-            while (onMain { vm.activeDoc?.editor?.isShown } != true && System.currentTimeMillis() < deadline) Thread.sleep(200)
+            // A scratch file: typing into a sample would change it for the other tests, and
+            // Sora offers no completion inside comments (the samples start with one).
+            val file = java.io.File(context.cacheDir, "completion-test.py").apply { writeText("x = 1\n") }
+            onMain { vm.openEntry(app.pocketcode.files.FsEntry.Local(file)) }
+            while (onMain { vm.activeDoc?.name == file.name && vm.activeDoc?.editor?.isShown == true } != true && System.currentTimeMillis() < deadline) Thread.sleep(200)
             val editor = onMain { vm.activeDoc!!.editor!! as PocketCodeEditor }
             val completion = onMain {
                 editor.getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java) as app.pocketcode.editor.PocketCompletion
             }
+            Thread.sleep(800) // let the highlighter produce spans
             onMain {
-                editor.setSelection(0, 0)
+                editor.setSelection(1, 0)
                 editor.commitText("pri")
             }
             val until = System.currentTimeMillis() + 10_000
@@ -397,7 +399,8 @@ class EditorBehaviorTest {
             }
             Thread.sleep(300)
             assertFalse("moving the cursor closes the list", onMain { completion.isShowing })
-            onMain { editor.undo(); editor.undo() }
+            onMain { vm.activeDoc?.let { vm.closeDocNow(it) } }
+            file.delete()
         }
     }
 
