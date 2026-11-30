@@ -216,7 +216,7 @@ private fun SuggestionCard(vm: IdeViewModel, s: Suggestion) {
     PackageCard(
         vm, s.name, s.description,
         version = vm.installedPackages.firstOrNull { PyPackages.normalize(it.name) == PyPackages.normalize(s.name) }?.version,
-        badge = if (s.needsAndroidBuild) "안드로이드용 빌드 저장소에서 받아요" else null,
+        badge = if (s.needsAndroidBuild) "실험 중: 설치는 되지만 불러오기(import)가 아직 안 될 수 있어요" else null,
         installed = vm.isInstalled(s.name),
     )
 }
@@ -232,7 +232,7 @@ private fun AndroidIndexSwitch(vm: IdeViewModel) {
             Text("안드로이드용 빌드 저장소(Chaquopy) 함께 쓰기", color = colors.sideBarFg, fontSize = 13.sp)
             Text(
                 "C 코드가 든 패키지는 휴대폰에서 컴파일할 수 없어서, 미리 안드로이드용으로 빌드해 둔 저장소에서 받아요. " +
-                    "저장소에 없는 패키지나 버전은 설치되지 않아요.",
+                    "저장소에 없는 패키지나 버전은 설치되지 않아요. 켜면 모든 설치가 이 저장소도 함께 확인해요(느릴 수 있어요). 아직 실험 중이에요.",
                 color = colors.descriptionFg, fontSize = 11.sp, lineHeight = 15.sp,
             )
         }

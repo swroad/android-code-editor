@@ -55,7 +55,8 @@ object Runtimes {
     const val ANDROID_INDEX = "https://chaquo.com/pypi-13.1"
 
     fun useAndroidIndex(context: Context): Boolean =
-        context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("pipAndroidIndex", true)
+        // Off by default: with the extra index every pip install also looks at Chaquopy's packages.
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("pipAndroidIndex", false)
 
     /** python [args] with the bundled interpreter. */
     fun pythonArgs(context: Context, args: List<String>): List<String> =

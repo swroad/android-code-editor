@@ -125,7 +125,10 @@ object PyPackages {
         Suggestion("art", "글자를 큰 아스키 아트로 바꿔요"),
     )
 
-    /** Packages with C code: they need Android builds from the extra index (Chaquopy). */
+    /**
+     * Packages with C code: they need Android builds from the extra index (Chaquopy). Installing
+     * numpy from it works; importing it does not work on this runtime yet (experimental).
+     */
     val androidBuildSuggestions = listOf(
         Suggestion("numpy", "배열과 수치 계산 (행렬, 통계)", needsAndroidBuild = true),
         Suggestion("pandas", "표 형태 데이터 분석 (CSV 읽기, 집계)", needsAndroidBuild = true),
