@@ -28,6 +28,12 @@ import kotlin.math.abs
 /** Typing behavior and colors of the code editor. */
 @RunWith(AndroidJUnit4::class)
 class EditorBehaviorTest {
+    /** The first start asks where to store files; tests use the default location. */
+    @org.junit.Before
+    fun skipFirstStartQuestion() {
+        PocketApp.instance.settings.baseFolderChosen = true
+    }
+
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
 

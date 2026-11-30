@@ -39,6 +39,10 @@ class Settings(context: Context) {
     var storagePromptDismissed by boolPref("storagePromptDismissed", false)
     /** The workspace root the examples were last copied into (see Workspace.prepare). */
     var samplesInstalledAt by pref("samplesInstalledAt", "")
+    /** Where the app's folder (examples/ and workspace/) lives on shared storage; empty = Documents/PocketCode. */
+    var baseFolder by pref("baseFolder", "")
+    /** True once the user has picked (or confirmed) where the app's folder goes. */
+    var baseFolderChosen by boolPref("baseFolderChosen", false)
     /** "auto" (switch between editor and terminal on phones, split on tablets), "split" or "switch". */
     var layoutMode by pref("layoutMode", LAYOUT_AUTO)
 

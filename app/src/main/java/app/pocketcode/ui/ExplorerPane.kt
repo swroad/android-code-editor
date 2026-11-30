@@ -121,6 +121,7 @@ private fun FolderMenuButton(vm: IdeViewModel) {
                     Codicon.HOME,
                 ) { vm.openDefaultWorkspace() },
                 MenuEntry("예제 다시 설치", Codicon.REFRESH) { vm.reinstallExamples() },
+                MenuEntry("파일 저장 위치 바꾸기...", Codicon.MOVE) { vm.dialog = app.pocketcode.IdeDialog.BaseFolder },
                 if (vm.hasStorageAccess) {
                     MenuEntry("내장 저장소 전체", Codicon.ROOT_FOLDER) { vm.setWorkspace(FsEntry.Local(StorageAccess.externalRoot())) }
                 } else null,

@@ -21,6 +21,12 @@ import java.io.IOException
 /** Creating, moving and copying files, and the Documents/PocketCode layout. */
 @RunWith(AndroidJUnit4::class)
 class FileOperationsTest {
+    /** The first start asks where to store files; tests use the default location. */
+    @org.junit.Before
+    fun skipFirstStartQuestion() {
+        PocketApp.instance.settings.baseFolderChosen = true
+    }
+
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
 
@@ -74,6 +80,36 @@ class FileOperationsTest {
         val copy = FileOps.copy(context, pkg, FsEntry.Local(src), "pkg")
         assertEquals("x = 1", File(copy.localFile, "m.py").readText())
         assertTrue(File(dst, "pkg/m.py").exists())
+        base.deleteRecursively()
+    }
+
+    @Test
+    fun relocateMovesTheWholeFolder() {
+        val settings = PocketApp.instance.settings
+        val base = File(context.cacheDir, "relocate-test").apply { deleteRecursively(); mkdirs() }
+        val old = File(base, "a/PocketCode")
+        File(old, "examples").mkdirs()
+        File(old, "examples/hello.py").writeText("example")
+        File(old, "workspace/sub").mkdirs()
+        File(old, "workspace/sub/m.py").writeText("mine")
+        File(old, "notes.txt").writeText("notes")
+
+        val new = Workspace.rootIn(File(base, "b"))
+        assertEquals(File(base, "b/PocketCode"), new)
+        assertEquals("a folder already called PocketCode is used as it is", old, Workspace.rootIn(old))
+
+        val prepared = Workspace.relocate(context, settings, old, new)
+        assertEquals("example", File(new, "examples/hello.py").readText())
+        assertEquals("mine", File(new, "workspace/sub/m.py").readText())
+        assertEquals("notes", File(new, "notes.txt").readText())
+        assertFalse("the old folder is gone", old.exists())
+        assertEquals(File(new, "workspace/sub/m.py").absolutePath, prepared.remap(File(old, "workspace/sub/m.py").absolutePath))
+        assertEquals(new.absolutePath, prepared.remap(old.absolutePath))
+
+        // A new place inside the current folder would move the folder into itself.
+        assertThrows(IllegalArgumentException::class.java) {
+            Workspace.relocate(context, settings, new, File(new, "inner/PocketCode"))
+        }
         base.deleteRecursively()
     }
 

@@ -62,6 +62,9 @@ sealed class IdeDialog {
     /** Python packages, like VS Code's Extensions view: installed, suggested and PyPI search. */
     data object Packages : IdeDialog()
 
+    /** Where the app's folder (examples and workspace) is stored; asked on first start. */
+    data object BaseFolder : IdeDialog()
+
     /** VS Code's quick pick: files by name, or commands when the text starts with ">". */
     data class QuickPick(val initial: String = "") : IdeDialog()
 
@@ -161,8 +164,12 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshStorageAccess() {
         val had = hasStorageAccess
         hasStorageAccess = StorageAccess.hasAllFilesAccess(context)
-        if (hasStorageAccess && !had && restored) {
-            // Access was just granted: move the app-internal folder to Documents/PocketCode.
+        if (hasStorageAccess && !had && restored && !settings.baseFolderChosen) {
+            // Access was just granted: ask where the app's folder should go (files move there).
+            baseFolderPromptDismissed = false
+            dialog = IdeDialog.BaseFolder
+        } else if (hasStorageAccess && !had && restored) {
+            // Access was just granted: move the app-internal folder to the chosen folder.
             viewModelScope.launch {
                 val prepared = prepareWorkspace()
                 val ws = workspace
@@ -181,6 +188,12 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun prepareWorkspace(): Workspace.Prepared {
         val oldRoot = settings.workspaceRoot
         val prepared = withContext(Dispatchers.IO) { Workspace.prepare(context, settings) }
+        applyMoves(prepared, oldRoot)
+        return prepared
+    }
+
+    /** Points stored keys, open tabs and the remembered folder at where [prepared] moved files. */
+    private fun applyMoves(prepared: Workspace.Prepared, oldRoot: String) {
         if (prepared.moved.isNotEmpty()) {
             val internal = context.filesDir.absolutePath + "/"
             settings.remapKeys { key ->
@@ -202,7 +215,60 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
                 settings.workspaceRoot = FsEntry.Local(prepared.root).key
             }
         }
-        return prepared
+    }
+
+    /** Set when the user postpones choosing the folder (until access is granted or next start). */
+    private var baseFolderPromptDismissed = false
+
+    fun dismissBaseFolderPrompt() {
+        baseFolderPromptDismissed = true
+        dialog = null
+    }
+
+    /**
+     * Uses `PocketCode` inside [picked] (or Documents/PocketCode for null) as the app's folder and
+     * moves the current one there: examples, workspace and everything else in it. Open tabs,
+     * recent items and the open folder follow.
+     */
+    fun chooseBaseFolder(picked: File?) {
+        val newRoot = picked?.let { Workspace.rootIn(it) } ?: Workspace.sharedRoot()
+        val oldRoot = Workspace.root(context)
+        val oldKey = settings.workspaceRoot
+        val oldBase = settings.baseFolder
+        dialog = null
+        settings.baseFolder = if (picked == null) "" else newRoot.absolutePath
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    flushDocsUnder(FsEntry.Local(oldRoot))
+                    Workspace.relocate(context, settings, oldRoot, newRoot)
+                }
+            }
+            result.onSuccess { prepared ->
+                settings.baseFolderChosen = true
+                applyMoves(prepared, oldKey)
+                val ws = workspace?.localFile
+                if (ws == null || FileOps.isSameOrInside(ws, oldRoot) || Workspace.isInternal(context, ws)) {
+                    setWorkspace(FsEntry.Local(prepared.root))
+                } else {
+                    refreshExplorer()
+                }
+                val movedNote = if (oldRoot.absolutePath != newRoot.absolutePath && prepared.moved.isNotEmpty()) " (기존 파일도 옮겼어요)" else ""
+                message("파일 저장 위치: ${displayLocation(FsEntry.Local(prepared.root))}$movedNote")
+            }.onFailure { e ->
+                settings.baseFolder = oldBase
+                message("이 위치로 옮길 수 없어요: ${e.message}")
+            }
+        }
+    }
+
+    /** Where the app's folder is now, for display ("Documents/PocketCode"). */
+    fun baseFolderLocation(): String = displayLocation(FsEntry.Local(Workspace.root(context)))
+
+    /** Opens the folder chooser for a new location of the app's folder. */
+    fun pickBaseFolder() {
+        val start = Workspace.root(context).parentFile ?: StorageAccess.externalRoot()
+        dialog = IdeDialog.FolderChooser("PocketCode 폴더를 둘 위치", start) { picked -> chooseBaseFolder(picked) }
     }
 
     /** [keys] as they are after [prepared] moved files. */
@@ -234,6 +300,8 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
                 activeIndex = if (userSelected) 0 else wantedActive.coerceIn(0, docs.lastIndex)
             }
             persistTabs()
+            // First start (or the first start after this was added): ask where files should go.
+            if (!settings.baseFolderChosen && !baseFolderPromptDismissed && dialog == null) dialog = IdeDialog.BaseFolder
         }
     }
 

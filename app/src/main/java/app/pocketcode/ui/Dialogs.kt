@@ -65,6 +65,7 @@ fun IdeDialogs(vm: IdeViewModel) {
         is IdeDialog.FolderChooser -> FolderChooserDialog(vm, d)
         is IdeDialog.QuickPick -> QuickPickDialog(vm, d.initial)
         IdeDialog.Packages -> PackagesView(vm)
+        IdeDialog.BaseFolder -> BaseFolderDialog(vm)
     }
 }
 
@@ -230,6 +231,16 @@ private fun SettingsDialog(vm: IdeViewModel) {
                     SwitchSetting("볼륨 버튼 방향 반대로", s.volumeKeysReversed) { s.volumeKeysReversed = it }
                 }
                 SettingHeader("파일")
+                Row(
+                    Modifier.fillMaxWidth().clickable { vm.dialog = IdeDialog.BaseFolder }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("파일 저장 위치", fontSize = 14.sp)
+                        Text(vm.baseFolderLocation(), color = colors.descriptionFg, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("바꾸기", color = colors.linkFg, fontSize = 13.sp)
+                }
                 SwitchSetting("자동 저장 (입력 후 1초)", s.autoSave) { s.autoSave = it }
                 SettingHeader("터미널")
                 SliderSetting("터미널 글꼴 크기", s.terminalFontSize, 8f..24f) { s.terminalFontSize = it }
@@ -371,4 +382,47 @@ private fun FolderRow(icon: Char, name: String, onClick: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Text(name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/**
+ * Where the app's folder goes: asked on the first start, and from Settings. The examples and the
+ * workspace folder (and everything else in the current folder) move to the new place.
+ */
+@Composable
+private fun BaseFolderDialog(vm: IdeViewModel) {
+    val colors = LocalVsColors.current
+    val first = !vm.settings.baseFolderChosen
+    AlertDialog(
+        onDismissRequest = { if (first) vm.dismissBaseFolderPrompt() else vm.dialog = null },
+        title = { Text(if (first) "파일을 저장할 위치" else "파일 저장 위치 바꾸기", fontSize = 17.sp) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "예제와 내가 만든 파일을 둘 폴더를 골라 주세요. 고른 곳에 PocketCode 폴더가 생기고, " +
+                        "그 안에 examples(예제)와 workspace(내 파일)가 들어가요.",
+                    fontSize = 14.sp, lineHeight = 20.sp,
+                )
+                Text("지금: ${vm.baseFolderLocation()}", color = colors.descriptionFg, fontSize = 12.sp)
+                if (vm.hasStorageAccess) {
+                    Text(
+                        "지금 폴더에 있는 파일(예제, workspace, 그 밖의 파일)도 새 위치로 같이 옮겨요. 열린 탭과 최근 항목도 따라가요.",
+                        color = colors.descriptionFg, fontSize = 12.sp, lineHeight = 17.sp,
+                    )
+                    VsButton("문서(Documents)/PocketCode 사용 (추천)", { vm.chooseBaseFolder(null) }, Modifier.fillMaxWidth(), icon = Codicon.HOME)
+                    VsButton("다른 폴더 고르기...", { vm.pickBaseFolder() }, Modifier.fillMaxWidth(), secondary = true, icon = Codicon.FOLDER_OPENED)
+                } else {
+                    Text(
+                        "기기의 폴더에 저장하려면 '모든 파일 접근'이 필요해요. 허용하지 않으면 앱 안에만 저장돼서 다른 앱이나 PC에서는 안 보여요.",
+                        color = colors.descriptionFg, fontSize = 12.sp, lineHeight = 17.sp,
+                    )
+                    VsButton("기기 파일 접근 허용", { vm.actions?.requestStorageAccess() }, Modifier.fillMaxWidth(), icon = Codicon.LOCK)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { if (first) vm.dismissBaseFolderPrompt() else vm.dialog = null }) {
+                Text(if (first) "나중에" else "닫기")
+            }
+        },
+    )
 }

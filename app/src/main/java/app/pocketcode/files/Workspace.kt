@@ -29,7 +29,33 @@ object Workspace {
     /** Earlier versions used files/workspace, with the samples at the top. */
     fun legacyInternal(context: Context): File = File(context.filesDir, "workspace")
 
-    fun root(context: Context): File = if (StorageAccess.hasAllFilesAccess(context)) sharedRoot() else internalRoot(context)
+    /** The folder the user picked for the app's files (Settings.baseFolder), if any. */
+    fun chosenRoot(context: Context): File? =
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("baseFolder", "")
+            ?.takeIf { it.isNotEmpty() }?.let { File(it) }
+
+    fun root(context: Context): File =
+        if (StorageAccess.hasAllFilesAccess(context)) chosenRoot(context) ?: sharedRoot() else internalRoot(context)
+
+    /** The app's folder inside [picked]: "PocketCode" in it, or [picked] itself if it is called that. */
+    fun rootIn(picked: File): File = if (picked.name == ROOT_NAME) picked else File(picked, ROOT_NAME)
+
+    /**
+     * Moves everything from [oldRoot] (examples, workspace and anything else in it) into [newRoot],
+     * then sets the new root up like [prepare]. The caller has already stored [newRoot] as the
+     * chosen root. Call off the main thread.
+     */
+    fun relocate(context: Context, settings: Settings, oldRoot: File, newRoot: File): Prepared {
+        require(!FileOpsPaths.isInside(newRoot, oldRoot)) { "새 위치가 지금 폴더 안에 있어요." }
+        val moved = LinkedHashMap<String, String>()
+        if (oldRoot.isDirectory && oldRoot.absolutePath != newRoot.absolutePath) {
+            moved[oldRoot.absolutePath] = newRoot.absolutePath
+            mergeInto(oldRoot, newRoot, moved)
+            MediaIndex.update(context, oldRoot)
+        }
+        val prepared = prepare(context, settings)
+        return Prepared(prepared.root, moved + prepared.moved)
+    }
 
     fun examples(root: File): File = File(root, EXAMPLES)
 
@@ -97,7 +123,7 @@ object Workspace {
      * already there are dropped; other name clashes get a "(2)" style name. [from] is removed when
      * everything was moved.
      */
-    private fun mergeInto(from: File, into: File, moved: MutableMap<String, String>) {
+    internal fun mergeInto(from: File, into: File, moved: MutableMap<String, String>) {
         into.mkdirs()
         for (child in from.listFiles() ?: emptyArray()) {
             val target = File(into, child.name)
@@ -150,4 +176,9 @@ object Workspace {
             n++
         }
     }
+}
+
+private object FileOpsPaths {
+    /** True if [inner] is strictly inside [outer]. */
+    fun isInside(inner: File, outer: File): Boolean = inner.absolutePath.startsWith(outer.absolutePath + "/")
 }

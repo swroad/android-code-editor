@@ -14,6 +14,12 @@ import org.junit.runner.RunWith
 /** Drives the real workbench: open a sample, run it from the editor, answer its prompt. */
 @RunWith(AndroidJUnit4::class)
 class UiFlowTest {
+    /** The first start asks where to store files; tests use the default location. */
+    @org.junit.Before
+    fun skipFirstStartQuestion() {
+        PocketApp.instance.settings.baseFolderChosen = true
+    }
+
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
     private fun <T> onMain(block: () -> T): T {

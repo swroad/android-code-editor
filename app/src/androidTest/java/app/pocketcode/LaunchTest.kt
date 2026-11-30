@@ -10,6 +10,12 @@ import org.junit.runner.RunWith
 /** The app starts, shows the workbench and survives a few seconds of initialization. */
 @RunWith(AndroidJUnit4::class)
 class LaunchTest {
+    /** The first start asks where to store files; tests use the default location. */
+    @org.junit.Before
+    fun skipFirstStartQuestion() {
+        PocketApp.instance.settings.baseFolderChosen = true
+    }
+
     @Test
     fun mainActivityStarts() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -20,6 +26,27 @@ class LaunchTest {
                 // The sample workspace is opened on first launch.
                 assertEquals(true, vm.workspace != null)
             }
+        }
+    }
+
+    @Test
+    fun firstStartAsksWhereToStoreFiles() {
+        PocketApp.instance.settings.baseFolderChosen = false
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var vm: IdeViewModel
+                scenario.onActivity { vm = androidx.lifecycle.ViewModelProvider(it)[IdeViewModel::class.java] }
+                val end = System.currentTimeMillis() + 20_000
+                var asked = false
+                while (!asked && System.currentTimeMillis() < end) {
+                    Thread.sleep(200)
+                    scenario.onActivity { asked = vm.dialog == IdeDialog.BaseFolder }
+                }
+                assertEquals("the folder question is shown on the first start", true, asked)
+                scenario.onActivity { vm.dismissBaseFolderPrompt() }
+            }
+        } finally {
+            PocketApp.instance.settings.baseFolderChosen = true
         }
     }
 }
