@@ -24,12 +24,23 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
     private var downY = 0f
     private var axis = AXIS_UNDECIDED
 
+    /** The coordinate held still while the gesture is locked to the other direction. */
+    private var anchorX = 0f
+    private var anchorY = 0f
+    private var lastX = 0f
+    private var lastY = 0f
+
     /**
      * Sora picks the scroll direction again for every move event, so a vertical swipe whose finger
-     * drifts sideways for a moment scrolled sideways for that moment. At the left edge that
-     * sideways part cannot scroll at all, and the page seemed to catch while flicking through
-     * code. Like ScrollView and RecyclerView, the direction is decided once, when the finger has
-     * moved past the touch slop, and the other coordinate is held still until the finger lifts.
+     * drifts sideways for a moment scrolled sideways for that moment (and not at all at the left
+     * edge). Like ScrollView and RecyclerView, the direction is decided once the finger has moved
+     * past the touch slop, and the other coordinate is held still until the finger lifts.
+     *
+     * A thumb swipe often starts sideways, so the decision leans hard towards vertical: sideways
+     * only for a clearly sideways start that can actually scroll that way, and a "sideways" swipe
+     * that keeps going up or down turns vertical. Otherwise a whole swipe could be lost at the
+     * left edge, where sideways cannot move.
+     *
      * Pinch zoom, long-press selection, selection handles and scroll bar dragging are left alone.
      */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -37,26 +48,48 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 downY = event.y
+                lastX = downX
+                lastY = downY
                 axis = AXIS_UNDECIDED
             }
             MotionEvent.ACTION_POINTER_DOWN -> axis = AXIS_FREE
-            MotionEvent.ACTION_MOVE -> if (axis == AXIS_UNDECIDED) decideAxis(event)
+            MotionEvent.ACTION_MOVE -> when (axis) {
+                AXIS_UNDECIDED -> decideAxis(event)
+                AXIS_HORIZONTAL -> {
+                    val dx = kotlin.math.abs(event.x - downX)
+                    val dy = kotlin.math.abs(event.y - downY)
+                    if (dy > touchSlop * 3 && dy > dx) lockTo(AXIS_VERTICAL)
+                }
+            }
         }
         val locked = axis == AXIS_VERTICAL || axis == AXIS_HORIZONTAL
         val action = event.actionMasked
         if (!locked || event.pointerCount != 1 ||
             (action != MotionEvent.ACTION_MOVE && action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL)
         ) {
+            if (event.pointerCount == 1) {
+                lastX = event.x
+                lastY = event.y
+            }
             return super.dispatchTouchEvent(event)
         }
         // The up event is locked too, or the fling velocity would see the sideways jump.
         val copy = MotionEvent.obtain(event)
         return try {
-            if (axis == AXIS_VERTICAL) copy.setLocation(downX, event.y) else copy.setLocation(event.x, downY)
+            if (axis == AXIS_VERTICAL) copy.setLocation(anchorX, event.y) else copy.setLocation(event.x, anchorY)
+            lastX = copy.x
+            lastY = copy.y
             super.dispatchTouchEvent(copy)
         } finally {
             copy.recycle()
         }
+    }
+
+    /** Holds the other coordinate where the editor last saw it, so locking causes no jump. */
+    private fun lockTo(newAxis: Int) {
+        axis = newAxis
+        anchorX = lastX
+        anchorY = lastY
     }
 
     private fun decideAxis(event: MotionEvent) {
@@ -72,11 +105,18 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
             axis = AXIS_FREE
             return
         }
-        val dx = kotlin.math.abs(event.x - downX)
+        val moveX = event.x - downX
+        val dx = kotlin.math.abs(moveX)
         val dy = kotlin.math.abs(event.y - downY)
         if (dx <= touchSlop && dy <= touchSlop) return
-        // Reading code is mostly up and down, so sideways needs a clearly sideways swipe.
-        axis = if (dx > dy * 1.5f) AXIS_HORIZONTAL else AXIS_VERTICAL
+        lockTo(if (dx > dy * 2f && canScrollSideways(moveX)) AXIS_HORIZONTAL else AXIS_VERTICAL)
+    }
+
+    /** Whether a finger moving by [moveX] (right is positive) can scroll the code sideways. */
+    private fun canScrollSideways(moveX: Float): Boolean {
+        if (isWordwrap || scrollMaxX <= 0) return false
+        val x = scroller.currX
+        return if (moveX > 0) x > 0 else x < scrollMaxX
     }
 
     override fun onCreateRenderer(): EditorRenderer = PocketEditorRenderer(this)

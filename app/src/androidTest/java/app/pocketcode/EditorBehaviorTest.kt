@@ -283,6 +283,41 @@ class EditorBehaviorTest {
         assertFalse("enclosing block lines stay pinned at the top while scrolling", onMain { e.props.stickyScroll })
     }
 
+    /**
+     * A thumb swipe often starts sideways. At the left edge such a swipe must still scroll down:
+     * locking it to sideways lost the whole swipe.
+     */
+    @Test
+    fun swipesThatStartSidewaysStillScrollDown() {
+        val e = newEditor("long2.py", (1..300).joinToString("\n") { "value_$it = $it  # a fairly long line so the code can scroll sideways too" })
+        onMain { android.widget.FrameLayout(context).addView(e) }
+        laidOut(e, 700, 1000)
+        var total = 0
+        repeat(3) { swipe ->
+            val start = android.os.SystemClock.uptimeMillis()
+            var x = 300f
+            var y = 900f
+            fun send(action: Int, t: Long) = onMain {
+                val ev = MotionEvent.obtain(start, start + t, action, x, y, 0)
+                e.dispatchTouchEvent(ev)
+                ev.recycle()
+                e.computeScroll()
+            }
+            val before = onMain { e.offsetY }
+            send(MotionEvent.ACTION_DOWN, 0)
+            // First a clearly sideways (rightward) bit, then up like a thumb arc.
+            for (i in 1..4) { x += 12f; y -= 2f; send(MotionEvent.ACTION_MOVE, i * 8L) }
+            for (i in 5..40) { x += 1f; y -= 10f; send(MotionEvent.ACTION_MOVE, i * 8L) }
+            send(MotionEvent.ACTION_UP, 41 * 8L)
+            onMain { e.scroller.forceFinished(true) }
+            val moved = onMain { e.offsetY } - before
+            assertTrue("swipe ${swipe + 1} did not scroll down (moved $moved px)", moved >= 250)
+            total += moved
+        }
+        assertEquals("a swipe starting sideways at the left edge scrolled sideways", 0, onMain { e.offsetX })
+        assertTrue(total > 750)
+    }
+
     @Test
     fun volumeKeysMoveTheCursor() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
