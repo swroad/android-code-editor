@@ -84,7 +84,28 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
     /** The bracket pair around the cursor, found by the language's bracket provider. */
     fun foundBracketPair(): PairedBracket? = styleDelegate?.foundBracketPair
 
+    /** Called after every frame the editor draws; the minimap repaints with it. */
+    var onDrawn: (() -> Unit)? = null
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        onDrawn?.invoke()
+    }
+
+    /** Set from the document's language and the indentation settings (EditorFactory.applySettings). */
+    var languageId: LanguageId = LanguageId.PlainText
+    var indentUnit: String = "    "
+
     override fun commitText(text: CharSequence, applyAutoIndent: Boolean, applySymbolCompletion: Boolean) {
+        if (applyAutoIndent && props.autoIndent && text.length == 1 && text[0] == '\n' && !cursor.isSelected && isEditable) {
+            enterWithIndent()
+            return
+        }
+        if (applySymbolCompletion && text.length == 1 && text[0] == ':' && languageId == LanguageId.Python && !cursor.isSelected) {
+            super.commitText(text, applyAutoIndent, applySymbolCompletion)
+            dedentPythonKeywordLine()
+            return
+        }
         if (applySymbolCompletion && props.symbolPairAutoCompletion && text.length == 1 && !cursor.isSelected) {
             val ch = text[0]
             if (ch in OVERTYPE) {
@@ -100,6 +121,53 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
             }
         }
         super.commitText(text, applyAutoIndent, applySymbolCompletion)
+    }
+
+    /**
+     * Enter goes through the language's newline handlers before commitText, and Sora's TextMate
+     * handler did not indent after Python's `if x:`, so Enter is handled here first. Lines in a
+     * comment keep the TextMate handler, which continues documentation comments with " * ".
+     */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if ((keyCode == android.view.KeyEvent.KEYCODE_ENTER || keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER) &&
+            !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed &&
+            isEditable && props.autoIndent && !cursor.isSelected && !inCommentLine()
+        ) {
+            enterWithIndent()
+            ensureSelectionVisible()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    private fun inCommentLine(): Boolean {
+        if (languageId == LanguageId.Python) return false
+        val t = text.getLineString(cursor.leftLine).trimStart()
+        return t.startsWith("/*") || t.startsWith("*") || t.startsWith("//")
+    }
+
+    /** Enter, indented by [AutoIndent] (Sora's TextMate handler did not indent after Python's `if x:`). */
+    private fun enterWithIndent() {
+        val line = cursor.leftLine
+        val col = cursor.leftColumn
+        val lineText = text.getLineString(line)
+        val enter = AutoIndent.onEnter(languageId, lineText.substring(0, col), lineText.substring(col), indentUnit, tabWidth)
+        super.commitText(enter.beforeCursor + enter.afterCursor, false, false)
+        if (enter.afterCursor.isNotEmpty()) {
+            val lines = enter.beforeCursor.count { it == '\n' }
+            setSelection(line + lines, enter.beforeCursor.substringAfterLast('\n').length)
+        }
+    }
+
+    private fun dedentPythonKeywordLine() {
+        val line = cursor.leftLine
+        val lineText = text.getLineString(line)
+        var prev = line - 1
+        while (prev >= 0 && text.getLineString(prev).isBlank()) prev--
+        val previous = if (prev >= 0) text.getLineString(prev) else null
+        val newIndent = AutoIndent.pythonDedentAfterColon(lineText, previous, indentUnit, tabWidth) ?: return
+        val oldIndent = AutoIndent.leadingWhitespace(lineText)
+        text.replace(line, 0, line, oldIndent.length, newIndent)
     }
 
     override fun deleteText() {

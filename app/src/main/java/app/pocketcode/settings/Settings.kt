@@ -28,6 +28,8 @@ class Settings(context: Context) {
     var stickyScroll by boolPref("stickyScrollPinned", false)
     /** Comments in gray instead of the theme's color (green in VS Code's themes). */
     var grayComments by boolPref("grayComments", true)
+    /** VS Code's minimap: the whole file in miniature at the right edge, drag to scroll. */
+    var minimap by boolPref("minimap", true)
     var keepScreenOn by boolPref("keepScreenOn", false)
     /** Volume keys move the editor cursor (volume down = forward/right, volume up = back/left). */
     var volumeKeysMoveCursor by boolPref("volumeKeysMoveCursor", true)

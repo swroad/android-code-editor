@@ -49,6 +49,10 @@ object EditorFactory {
     }
 
     fun applySettings(context: Context, editor: CodeEditor, doc: EditorDocument, settings: Settings) {
+        if (editor is PocketCodeEditor) {
+            editor.languageId = doc.language
+            editor.indentUnit = if (settings.insertSpaces) " ".repeat(settings.tabSize) else "\t"
+        }
         editor.setTextSize(settings.fontSize)
         editor.tabWidth = settings.tabSize
         editor.isWordwrap = settings.wordWrap

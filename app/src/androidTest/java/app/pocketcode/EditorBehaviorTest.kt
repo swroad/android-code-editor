@@ -216,6 +216,67 @@ class EditorBehaviorTest {
         assertEquals("a vertical swipe scrolled sideways", 0, onMain { e.offsetX })
     }
 
+    private fun CodeEditor.pressEnter() = onMain {
+        dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+    }
+
+    @Test
+    fun enterIndentsBlocks() {
+        val py = newEditor("t.py")
+        py.type("if x > 0:")
+        py.pressEnter()
+        py.type("y = 1")
+        py.pressEnter()
+        py.type("else")
+        py.type(":")
+        assertEquals("Enter after a colon indents, typing else: goes back", "if x > 0:\n    y = 1\nelse:", py.content())
+        py.pressEnter()
+        py.type("while True:")
+        py.pressEnter()
+        py.type("break")
+        py.pressEnter()
+        assertEquals("if x > 0:\n    y = 1\nelse:\n    while True:\n        break\n    ", py.content())
+
+        val c = newEditor("t.c")
+        c.type("struct point ")
+        c.type("{")
+        assertEquals("struct point {}", c.content())
+        c.pressEnter()
+        c.type("int x;")
+        assertEquals("Enter between braces puts } on its own line", "struct point {\n    int x;\n}", c.content())
+    }
+
+    @Test
+    fun minimapScrollsTheEditor() {
+        val e = newEditor("long.py", (1..600).joinToString("\n") { "line_$it = $it" }) as PocketCodeEditor
+        val frame = onMain {
+            android.widget.FrameLayout(context).apply {
+                addView(e)
+                addView(app.pocketcode.editor.MinimapView(context, e), android.widget.FrameLayout.LayoutParams(150, 900, android.view.Gravity.END))
+            }
+        }
+        onMain {
+            frame.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY))
+            frame.layout(0, 0, 800, 900)
+        }
+        val map = onMain { frame.getChildAt(1) }
+        assertTrue("the map is as tall as the editor for a long file", onMain { map.height } == 900)
+        fun touch(action: Int, y: Float) = onMain {
+            val ev = MotionEvent.obtain(0, 0, action, 75f, y, 0)
+            map.dispatchTouchEvent(ev)
+            ev.recycle()
+        }
+        touch(MotionEvent.ACTION_DOWN, 890f)
+        touch(MotionEvent.ACTION_UP, 890f)
+        val bottom = onMain { e.offsetY }
+        assertTrue("tapping the bottom of the map goes near the end: $bottom of ${onMain { e.scrollMaxY }}", bottom > onMain { e.scrollMaxY } * 0.8)
+        touch(MotionEvent.ACTION_DOWN, 5f)
+        touch(MotionEvent.ACTION_MOVE, 3f)
+        touch(MotionEvent.ACTION_UP, 3f)
+        assertTrue("dragging to the top goes back up", onMain { e.offsetY } < onMain { e.scrollMaxY } * 0.1)
+    }
+
     @Test
     fun stickyScrollIsOffByDefault() {
         val e = newEditor("t.py", "def f():\n    if True:\n        pass\n")

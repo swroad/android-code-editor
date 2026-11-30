@@ -1,6 +1,8 @@
 package app.pocketcode.ui
 
+import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +51,8 @@ import app.pocketcode.IdeViewModel
 import app.pocketcode.editor.EditorDocument
 import app.pocketcode.editor.EditorFactory
 import app.pocketcode.editor.LanguageId
+import app.pocketcode.editor.MinimapView
+import app.pocketcode.editor.PocketCodeEditor
 import app.pocketcode.files.FsEntry
 import app.pocketcode.ui.theme.LocalVsColors
 import io.github.rosemoe.sora.widget.CodeEditor
@@ -76,18 +80,38 @@ fun EditorPane(vm: IdeViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun EditorHost(vm: IdeViewModel, doc: EditorDocument) {
     val context = LocalContext.current
+    val showMinimap = vm.settings.minimap
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = {
             val editor = doc.editor ?: EditorFactory.create(context, doc, vm.settings) { vm.onEdited(it) }.also { doc.editor = it }
             (editor.parent as? ViewGroup)?.removeView(editor)
-            editor
+            FrameLayout(context).apply {
+                addView(editor, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
         },
+        update = { frame -> syncMinimap(frame, doc, showMinimap) },
     )
     // Re-apply settings when they change while this editor is visible.
     val s = vm.settings
     LaunchedEffect(s.fontSize, s.tabSize, s.wordWrap, s.lineNumbers, s.insertSpaces, s.autoComplete, s.pinchZoom, s.stickyScroll, doc.readOnly) {
         doc.editor?.let { EditorFactory.applySettings(context, it, doc, vm.settings) }
+    }
+}
+
+/** Adds or removes the minimap over the right edge of the editor. */
+private fun syncMinimap(frame: FrameLayout, doc: EditorDocument, show: Boolean) {
+    val editor = doc.editor as? PocketCodeEditor ?: return
+    val existing = (0 until frame.childCount).map { frame.getChildAt(it) }.filterIsInstance<MinimapView>().firstOrNull()
+    if (show && existing == null) {
+        val width = (52 * frame.resources.displayMetrics.density).toInt()
+        frame.addView(
+            MinimapView(frame.context, editor),
+            FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.END),
+        )
+    } else if (!show && existing != null) {
+        frame.removeView(existing)
+        editor.onDrawn = null
     }
 }
 
