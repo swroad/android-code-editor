@@ -292,6 +292,23 @@ class EditorBehaviorTest {
         assertTrue("dragging to the top goes back up", onMain { e.offsetY } < onMain { e.scrollMaxY } * 0.1)
     }
 
+    /** Holding Backspace: the keyboard starts asking to delete whole words; only one character goes. */
+    @Test
+    fun heldBackspaceDeletesOneCharacterAtATime() {
+        val e = newEditor("t.py", "print('hello world')")
+        val ic = onMain {
+            e.setSelection(0, 19)
+            e.onCreateInputConnection(android.view.inputmethod.EditorInfo())!!
+        }
+        onMain { ic.deleteSurroundingText(1, 0) }
+        assertEquals("print('hello worl')", e.content())
+        // Gboard speeding up: "delete the previous 5 characters" right after a delete.
+        onMain { ic.deleteSurroundingText(5, 0) }
+        assertEquals("print('hello wor')", e.content())
+        onMain { ic.deleteSurroundingText(4, 0) }
+        assertEquals("print('hello wo')", e.content())
+    }
+
     @Test
     fun stickyScrollIsOffByDefault() {
         val e = newEditor("t.py", "def f():\n    if True:\n        pass\n")

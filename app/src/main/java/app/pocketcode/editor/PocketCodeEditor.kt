@@ -196,7 +196,30 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
         }
     }
 
+    /** When the last single-character delete happened (see [onCreateInputConnection]). */
+    private var lastDeleteAt = 0L
+
+    /**
+     * Holding Backspace makes keyboards such as Gboard speed up and delete whole words at a time
+     * (deleteSurroundingText with several characters). In code that loses too much, so while
+     * deletes are repeating, each request removes one character (or one indentation level).
+     */
+    override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
+        val base = super.onCreateInputConnection(outAttrs) ?: return null
+        return object : android.view.inputmethod.InputConnectionWrapper(base, true) {
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                val repeating = android.os.SystemClock.uptimeMillis() - lastDeleteAt < REPEAT_WINDOW_MS
+                if (beforeLength > 1 && afterLength == 0 && repeating && !hasComposingText() && !cursor.isSelected && isEditable) {
+                    deleteText()
+                    return true
+                }
+                return super.deleteSurroundingText(beforeLength, afterLength)
+            }
+        }
+    }
+
     override fun deleteText() {
+        lastDeleteAt = android.os.SystemClock.uptimeMillis()
         // Backspace in the indentation removes one level, like VS Code (useTabStops).
         if (!cursor.isSelected && isEditable) {
             val line = cursor.leftLine
@@ -224,6 +247,8 @@ class PocketCodeEditor(context: Context) : CodeEditor(context) {
     }
 
     companion object {
+        /** Deletes closer together than this count as one held Backspace. */
+        private const val REPEAT_WINDOW_MS = 600L
         private const val AXIS_UNDECIDED = 0
         private const val AXIS_VERTICAL = 1
         private const val AXIS_HORIZONTAL = 2
