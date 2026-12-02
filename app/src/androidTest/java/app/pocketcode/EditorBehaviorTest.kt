@@ -297,7 +297,7 @@ class EditorBehaviorTest {
     fun heldBackspaceDeletesOneCharacterAtATime() {
         val e = newEditor("t.py", "print('hello world')")
         val ic = onMain {
-            e.setSelection(0, 19)
+            e.setSelection(0, 18) // right after the "d" of "world"
             e.onCreateInputConnection(android.view.inputmethod.EditorInfo())!!
         }
         onMain { ic.deleteSurroundingText(1, 0) }
