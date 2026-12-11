@@ -46,6 +46,7 @@ class WorkspaceLogicTest {
         assertEquals("C", LanguageId.iconFor("util.h").label)
         assertEquals("JS", LanguageId.iconFor("script.js").label)
         assertEquals("JS", LanguageId.iconFor("mod.mjs").label)
+        assertEquals("J", LanguageId.iconFor("Main.java").label)
         // HTML takes the document-with-brackets icon C used to have.
         val html = LanguageId.iconFor("index.html")
         assertNull(html.label)

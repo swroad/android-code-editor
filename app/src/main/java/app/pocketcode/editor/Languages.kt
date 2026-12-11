@@ -23,7 +23,7 @@ enum class LanguageId(
     Python("Python", "source.python", listOf("py", "pyw", "pyi"), RunKind.Python, Codicon.PYTHON, Color(0xFF3B8EEA), "#"),
     C("C", "source.c", listOf("c", "h"), RunKind.C, Codicon.FILE_CODE, Color(0xFF519ABA), "//", iconLabel = "C"),
     Cpp("C++", "source.cpp", listOf("cpp", "cc", "cxx", "hpp", "hh", "hxx"), RunKind.None, Codicon.FILE_CODE, Color(0xFF519ABA), "//", iconLabel = "C++"),
-    Java("Java", "source.java", listOf("java"), RunKind.Java, Codicon.COFFEE, Color(0xFFCC3E44), "//"),
+    Java("Java", "source.java", listOf("java"), RunKind.Java, Codicon.COFFEE, Color(0xFFE76F00), "//", iconLabel = "J"),
     JavaScript("JavaScript", "source.js", listOf("js", "mjs", "cjs"), RunKind.JavaScript, Codicon.FILE_CODE, Color(0xFFCBCB41), "//", iconLabel = "JS"),
     Html("HTML", "text.html.basic", listOf("html", "htm", "xhtml"), RunKind.HtmlPreview, Codicon.FILE_CODE, Color(0xFFE37933), null),
     Css("CSS", "source.css", listOf("css"), RunKind.None, Codicon.SYMBOL_COLOR, Color(0xFF519ABA), null),
