@@ -11,6 +11,7 @@ class PocketApp : Application() {
         super.onCreate()
         instance = this
         settings = Settings(this)
+        app.pocketcode.ui.SetiIcons.init(this)
     }
 
     companion object {

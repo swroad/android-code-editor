@@ -245,7 +245,7 @@ private fun TreeItem(vm: IdeViewModel, row: TreeRow, onOpened: () -> Unit) {
                 CodiconIcon(if (open) Codicon.FOLDER_OPENED else Codicon.FOLDER, tint = colors.sideBarFg.copy(alpha = 0.85f), size = 15.dp)
             } else {
                 Spacer(Modifier.width(18.dp))
-                FileIconView(LanguageId.iconFor(entry.name), size = 15.dp)
+                FileIconView(fileIcon(entry.name), size = 15.dp)
             }
             Spacer(Modifier.width(6.dp))
             val doc = vm.docs.firstOrNull { it.key == entry.key }
@@ -405,7 +405,7 @@ private fun RecentRow(vm: IdeViewModel, key: String, folder: Boolean, onClick: (
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (folder) CodiconIcon(Codicon.FOLDER, tint = colors.sideBarFg, size = 15.dp) else FileIconView(LanguageId.iconFor(name), size = 15.dp)
+        if (folder) CodiconIcon(Codicon.FOLDER, tint = colors.sideBarFg, size = 15.dp) else FileIconView(fileIcon(name), size = 15.dp)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(name, color = colors.sideBarFg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

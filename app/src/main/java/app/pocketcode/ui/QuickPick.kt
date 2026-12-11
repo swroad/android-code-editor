@@ -87,13 +87,14 @@ fun QuickPickDialog(vm: IdeViewModel, initial: String) {
     } else {
         val q = query.trim()
         val all = files.orEmpty()
+        val dark = colors.isDark
         val openDocs = vm.docs.mapNotNull { it.entry?.localFile?.absolutePath }.toSet()
         all.asSequence()
             .filter { matches(it.name, q) || (q.contains('/') && matches(it.relativeTo(root!!).path, q)) }
             .sortedWith(compareBy<File>({ it.absolutePath !in openDocs }, { score(it.name, q) }, { it.name.length }))
             .take(200)
             .map { f ->
-                val fileIcon = LanguageId.iconFor(f.name)
+                val fileIcon = SetiIcons.iconFor(f.name, dark) ?: LanguageId.iconFor(f.name)
                 PickItem(f.name, f.parentFile?.relativeToOrSelf(root!!)?.path?.ifEmpty { null }, fileIcon.glyph, fileIcon.color, fileIcon) {
                     vm.openEntry(FsEntry.Local(f))
                 }

@@ -174,7 +174,7 @@ private fun EditorTab(vm: IdeViewModel, doc: EditorDocument, active: Boolean, on
     val colors = LocalVsColors.current
     var menu by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
-    val fileIcon = LanguageId.iconFor(doc.name)
+    val fileIcon = fileIcon(doc.name)
     Box {
         Row(
             modifier = Modifier

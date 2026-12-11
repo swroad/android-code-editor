@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import app.pocketcode.ui.Codicon
 
 /** A file icon: a Codicons glyph, or a short label in the glyph's place (like VS Code's "C" and "JS" icons). */
-data class FileIcon(val glyph: Char, val color: Color, val label: String? = null)
+data class FileIcon(val glyph: Char, val color: Color, val label: String? = null, val seti: Boolean = false)
 
 /** How a language's files are run from the editor. */
 enum class RunKind { Python, C, Java, JavaScript, HtmlPreview, None }

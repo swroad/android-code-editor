@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -128,6 +129,27 @@ fun CodiconIcon(
 /** A file icon: the codicon glyph, or its short label ("C", "JS") drawn in the same box. */
 @Composable
 fun FileIconView(icon: FileIcon, size: Dp = 15.dp, modifier: Modifier = Modifier) {
+    if (icon.seti) {
+        // Seti glyphs fill about half of their em square; VS Code draws them at 150%.
+        val fontSize = with(LocalDensity.current) { (size * 1.55f).toSp() }
+        Box(modifier.size(size), contentAlignment = Alignment.Center) {
+            Text(
+                text = icon.glyph.toString(),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.wrapContentSize(unbounded = true),
+                style = TextStyle(
+                    fontFamily = app.pocketcode.ui.theme.SetiFont,
+                    fontSize = fontSize,
+                    lineHeight = fontSize,
+                    color = icon.color,
+                    textAlign = TextAlign.Center,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
+        return
+    }
     val label = icon.label
     if (label == null) {
         CodiconIcon(icon.glyph, modifier, tint = icon.color, size = size)

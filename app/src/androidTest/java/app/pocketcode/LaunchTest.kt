@@ -49,4 +49,17 @@ class LaunchTest {
             PocketApp.instance.settings.baseFolderChosen = true
         }
     }
+
+    @Test
+    fun fileIconsComeFromVsCodesSetiTheme() {
+        val java = app.pocketcode.ui.SetiIcons.iconFor("Main.java", dark = true)!!
+        assertEquals(true, java.seti)
+        assertEquals(0xE050, java.glyph.code)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFCC3E44), java.color)
+        assertEquals(0xE07B, app.pocketcode.ui.SetiIcons.iconFor("hello.py", dark = true)!!.glyph.code)
+        assertEquals(0xE00C, app.pocketcode.ui.SetiIcons.iconFor("hello.c", dark = true)!!.glyph.code)
+        assertEquals(0xE051, app.pocketcode.ui.SetiIcons.iconFor("hello.js", dark = true)!!.glyph.code)
+        // Unknown files get the default file icon.
+        assertEquals(0xE023, app.pocketcode.ui.SetiIcons.iconFor("notes.unknownext", dark = true)!!.glyph.code)
+    }
 }

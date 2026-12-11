@@ -16,6 +16,8 @@ val LocalVsColors = staticCompositionLocalOf<VsColors> { error("No VsColors prov
 
 /** VS Code's icon font (Codicons, CC BY 4.0). */
 val CodiconFont = FontFamily(Font(R.font.codicon))
+/** VS Code's Seti file icon font. */
+val SetiFont = FontFamily(Font(R.font.seti))
 
 @Composable
 fun PocketTheme(colors: VsColors, content: @Composable () -> Unit) {
