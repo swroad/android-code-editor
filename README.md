@@ -1,6 +1,6 @@
 # Pocket Code
 
-안드로이드 휴대폰에서 쓰는 VS Code 스타일 코드 에디터예요. **C, Java, Python, JavaScript** 프로그램을 앱 안에서 바로 실행할 수 있고, **HTML/CSS**는 편집과 미리보기를 지원해요. Termux 같은 앱을 따로 설치하거나 설정할 필요가 없어요.
+안드로이드 휴대폰에서 쓰는 VS Code 스타일 코드 에디터예요. **C, Java, Kotlin, Python, JavaScript** 프로그램을 앱 안에서 바로 실행할 수 있고, **HTML/CSS**는 편집과 미리보기를 지원해요. Termux 같은 앱을 따로 설치하거나 설정할 필요가 없어요.
 
 ## 지금 되는 것 (0.1.0)
 
@@ -21,6 +21,7 @@
 | Python | CPython 3.13 (Chaquopy 프로젝트의 안드로이드 빌드) | 표준 라이브러리 전체(sqlite3, ssl, json 등). 별도 프로세스로 실행돼서 Ctrl+C, `sys.exit()`가 PC와 똑같이 동작해요. |
 | C | TinyCC 0.9.28 | 파일을 메모리에서 컴파일하고 바로 실행해요(`tcc -run`). 안드로이드 표준 C 라이브러리(bionic) 헤더가 들어 있어요. 잘못된 메모리 접근 같은 오류는 줄 번호와 함께 알려 줘요. |
 | Java | ECJ(Eclipse 컴파일러) + D8 | Java 17 문법(record, switch 식, 텍스트 블록, var, 람다, 스트림). 같은 폴더의 다른 `.java` 파일도 함께 컴파일해요. 프로그램은 별도 프로세스에서 돌아서 `System.exit()`나 오류가 에디터를 멈추게 하지 않아요. |
+| Kotlin | 공식 Kotlin 컴파일러 2.2 (kotlin-compiler-embeddable) + D8 | 휴대폰 안에서 컴파일해요. `fun main()`, `readln()`, 데이터 클래스, 컬렉션과 람다 등 표준 라이브러리를 써요. 같은 폴더의 다른 `.kt` 파일도 함께 컴파일해요. 첫 컴파일은 컴파일러를 불러오느라 오래 걸리고(수십 초), 그 뒤로는 빨라져요. `.kts` 스크립트는 아직 실행할 수 없어요. |
 | JavaScript | QuickJS-ng | 최신 JavaScript(ES2023+). 입력은 `prompt()` 또는 `input()`, 파일·OS 기능은 `std`, `os` 객체로 써요. Node.js 전용 모듈(`require('fs')` 등)은 아직 없어요. |
 | HTML/CSS | WebView | ▶ 버튼이 미리보기 화면을 열어요. 같은 폴더의 CSS, JS, 이미지도 불러와요. |
 

@@ -129,6 +129,15 @@ private object Keywords {
             "super", "switch", "this", "throw", "throws", "try", "var", "void", "while", "String", "System", "Scanner",
             "println", "printf", "ArrayList", "HashMap", "List", "Map", "Integer", "Math",
         )
+        LanguageId.Kotlin -> arrayOf(
+            "abstract", "as", "break", "by", "catch", "class", "companion", "const", "continue", "data", "do", "else",
+            "enum", "false", "finally", "for", "fun", "if", "import", "in", "init", "inline", "interface", "internal",
+            "is", "lateinit", "null", "object", "open", "override", "package", "private", "protected", "public",
+            "return", "sealed", "super", "this", "throw", "true", "try", "typealias", "val", "var", "when", "while",
+            "println", "print", "readln", "readLine", "listOf", "mutableListOf", "mapOf", "mutableMapOf", "setOf",
+            "String", "Int", "Long", "Double", "Boolean", "List", "Map", "Array", "Unit", "Any", "repeat", "forEach",
+            "filter", "map", "joinToString", "toInt", "trim", "split", "lazy", "apply", "also", "let", "run", "with",
+        )
         LanguageId.JavaScript -> arrayOf(
             "async", "await", "break", "case", "catch", "class", "const", "continue", "default", "delete", "do", "else",
             "export", "extends", "false", "finally", "for", "function", "if", "import", "in", "instanceof", "let", "new",

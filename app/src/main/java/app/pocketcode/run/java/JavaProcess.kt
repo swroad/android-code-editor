@@ -19,14 +19,16 @@ import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
 /**
- * A Java program shown in the terminal: compiled in this process, then run by [JavaRunService]
- * in its own process with the slave side of a pseudo-terminal as stdin/stdout/stderr.
+ * A Java or Kotlin program shown in the terminal: compiled in this process, then run by
+ * [JavaRunService] in its own process with the slave side of a pseudo-terminal as
+ * stdin/stdout/stderr.
  */
 class JavaProcess(
     private val context: Context,
     private val source: File,
     private val workDir: File,
     private val args: List<String>,
+    private val kotlin: Boolean = false,
 ) : TerminalSession.ExternalProcess {
 
     private val finished = CountDownLatch(1)
@@ -40,24 +42,32 @@ class JavaProcess(
         val fds = Pty.openPty(rows, columns)
         val master = fds[0]
         val tty = ParcelFileDescriptor.adoptFd(fds[1])
-        thread(name = "JavaCompile") { compileAndRun(tty) }
+        // The Kotlin compiler recurses deeply; give it a big stack.
+        Thread(null, { compileAndRun(tty) }, "Compile", 256L * 1024 * 1024).start()
         return master
     }
 
     private fun compileAndRun(tty: ParcelFileDescriptor) {
         val log = PrintStream(FileOutputStream(tty.fileDescriptor), true, "UTF-8")
         try {
-            log.println("\u001b[90m컴파일하는 중...\u001b[0m")
-            val outDir = File(context.cacheDir, "java-build/" + Integer.toHexString(source.absolutePath.hashCode()))
-            val result = JavaCompiler.compile(source, Runtimes.javaBootJar(context), outDir, log)
-            if (!result.success || killed) {
+            log.println("\u001b[90m컴파일하는 중...${if (kotlin && !warm) " (Kotlin 컴파일러를 처음 불러오는 중이라 시간이 좀 걸려요)" else ""}\u001b[0m")
+            val outDir = File(context.cacheDir, (if (kotlin) "kotlin-build/" else "java-build/") + Integer.toHexString(source.absolutePath.hashCode()))
+            val (ok, dex, mainClass) = if (kotlin) {
+                val r = app.pocketcode.run.kotlin.KotlinCompiler.compile(source, Runtimes.kotlinHome(context), Runtimes.javaBootJar(context), outDir, log)
+                warm = true
+                Triple(r.success, r.dexFile, r.mainClass)
+            } else {
+                val r = JavaCompiler.compile(source, Runtimes.javaBootJar(context), outDir, log)
+                Triple(r.success, r.dexFile, r.mainClass)
+            }
+            if (!ok || killed) {
                 finish(if (killed) -9 else 1, tty)
                 return
             }
             // Erase the "compiling" line.
             log.print("\u001b[1A\u001b[2K")
             log.flush()
-            launch(tty, result.dexFile!!, result.mainClass!!)
+            launch(tty, dex!!, mainClass!!)
         } catch (t: Throwable) {
             log.println("\u001b[31m컴파일러 오류: $t\u001b[0m")
             finish(1, tty)
@@ -71,7 +81,7 @@ class JavaProcess(
                 try {
                     runnerPid = runner.pid
                     service.linkToDeath({ finish(if (killed) -9 else Int.MIN_VALUE, null) }, 0)
-                    runner.run(tty, dex.absolutePath, mainClass, args.toTypedArray(), workDir.absolutePath,
+                    runner.run(tty, dex.absolutePath, mainClass, args.toTypedArray(), workDir.absolutePath, kotlin,
                         object : IJavaRunCallback.Stub() {
                             override fun onExit(code: Int) = finish(code, null)
                         })
@@ -119,6 +129,11 @@ class JavaProcess(
     override fun waitFor(): Int {
         finished.await()
         return exitCode
+    }
+
+    companion object {
+        /** True once the Kotlin compiler has run in this process (later compiles are faster). */
+        @Volatile private var warm = false
     }
 
     override fun kill() {

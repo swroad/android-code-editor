@@ -7,7 +7,7 @@ import app.pocketcode.ui.Codicon
 data class FileIcon(val glyph: Char, val color: Color, val label: String? = null, val seti: Boolean = false)
 
 /** How a language's files are run from the editor. */
-enum class RunKind { Python, C, Java, JavaScript, HtmlPreview, None }
+enum class RunKind { Python, C, Java, Kotlin, JavaScript, HtmlPreview, None }
 
 enum class LanguageId(
     val displayName: String,
@@ -24,6 +24,7 @@ enum class LanguageId(
     C("C", "source.c", listOf("c", "h"), RunKind.C, Codicon.FILE_CODE, Color(0xFF519ABA), "//", iconLabel = "C"),
     Cpp("C++", "source.cpp", listOf("cpp", "cc", "cxx", "hpp", "hh", "hxx"), RunKind.None, Codicon.FILE_CODE, Color(0xFF519ABA), "//", iconLabel = "C++"),
     Java("Java", "source.java", listOf("java"), RunKind.Java, Codicon.COFFEE, Color(0xFFE76F00), "//", iconLabel = "J"),
+    Kotlin("Kotlin", "source.kotlin", listOf("kt", "kts"), RunKind.Kotlin, Codicon.FILE_CODE, Color(0xFFA97BFF), "//", iconLabel = "K"),
     JavaScript("JavaScript", "source.js", listOf("js", "mjs", "cjs"), RunKind.JavaScript, Codicon.FILE_CODE, Color(0xFFCBCB41), "//", iconLabel = "JS"),
     Html("HTML", "text.html.basic", listOf("html", "htm", "xhtml"), RunKind.HtmlPreview, Codicon.FILE_CODE, Color(0xFFE37933), null),
     Css("CSS", "source.css", listOf("css"), RunKind.None, Codicon.SYMBOL_COLOR, Color(0xFF519ABA), null),

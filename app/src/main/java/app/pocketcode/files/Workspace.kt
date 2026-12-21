@@ -113,6 +113,13 @@ object Workspace {
         if (settings.samplesInstalledAt != root.absolutePath) {
             Samples.install(context, examples)
             settings.samplesInstalledAt = root.absolutePath
+            settings.samplesSeen = samples
+        } else {
+            // Examples added in an app update are copied once; ones the user deleted stay deleted.
+            val seen = settings.samplesSeen.ifEmpty { Samples.ORIGINAL }
+            val added = samples.filter { it !in seen }
+            if (added.isNotEmpty()) Samples.install(context, examples, only = added)
+            settings.samplesSeen = samples
         }
         MediaIndex.update(context, root)
         return Prepared(root, moved)

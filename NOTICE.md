@@ -7,6 +7,8 @@ unless noted otherwise.
 |---|---|---|
 | [Sora Editor](https://github.com/Rosemoe/sora-editor) 0.23.6 | Code editor view, TextMate support | LGPL-2.1 (`licenses/sora-editor-LGPL-2.1.txt`) |
 | [VS Code](https://github.com/microsoft/vscode) grammars, language configurations and themes | Syntax highlighting, colors (`app/src/main/assets/textmate`) | MIT (`licenses/vscode-MIT.txt`); individual grammars carry their upstream MIT licenses |
+| [Kotlin compiler](https://github.com/JetBrains/kotlin) (kotlin-compiler-embeddable, kotlin-stdlib) | Compiles Kotlin programs on the device | Apache-2.0 |
+| [vscode-kotlin](https://github.com/fwcd/vscode-kotlin) grammar | Kotlin syntax highlighting (`tools/extra-languages/kotlin`) | MIT (`licenses/vscode-kotlin-MIT.txt`) |
 | [Seti UI](https://github.com/jesseweed/seti-ui) via VS Code's theme-seti | File icon font and mapping (`app/src/main/res/font/seti.ttf`, `app/src/main/assets/seti/`, made by `tools/import_seti_icons.py`) | MIT (`licenses/seti-ui-MIT.txt`) |
 | [Codicons](https://github.com/microsoft/vscode-codicons) | Icon font (`app/src/main/res/font/codicon.ttf`) | CC BY 4.0 (`licenses/codicons-CC-BY-4.0.txt`), code MIT |
 | [CPython](https://www.python.org/) 3.13, built for Android by [Chaquopy](https://github.com/chaquo/chaquopy) | Python runtime and standard library (downloaded at build time) | PSF License; Chaquopy MIT |

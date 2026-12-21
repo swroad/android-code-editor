@@ -80,7 +80,7 @@ object AutoIndent {
                 }
                 if (last == '{') return Enter("\n" + base + unit, "")
             }
-            LanguageId.C, LanguageId.Cpp, LanguageId.Java, LanguageId.JavaScript, LanguageId.Css, LanguageId.Json -> {
+            LanguageId.C, LanguageId.Cpp, LanguageId.Java, LanguageId.Kotlin, LanguageId.JavaScript, LanguageId.Css, LanguageId.Json -> {
                 if (last != null && last in CLOSERS) return Enter("\n" + base + unit, "")
             }
             else -> {}

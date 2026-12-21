@@ -92,6 +92,8 @@ android {
             useLegacyPackaging = true
         }
         resources {
+            // The Kotlin compiler jar carries copies of kotlin-stdlib's builtins metadata and some services.
+            pickFirsts += listOf("**/*.kotlin_builtins", "META-INF/*.kotlin_module")
             excludes += listOf(
                 "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA",
                 "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES",
@@ -205,9 +207,18 @@ val downloadPip by tasks.registering {
     }
 }
 
-/** assets: Python standard library, pip, TinyCC headers/runtime sources, Java boot class path. */
+// The Kotlin standard library jar (the class path when compiling on the device) and the compiler
+// jar (its META-INF/extensions/compiler.xml becomes the compiler's plugin root).
+val kotlinStdlibJar by configurations.creating
+val kotlinCompilerJar by configurations.creating
+
+/** assets: Python standard library, pip, TinyCC headers/runtime sources, Java boot class path, Kotlin. */
 val runtimeAssets by tasks.registering(GeneratedDirTask::class) {
     dependsOn(preparePythonRuntime, downloadPip)
+    val stdlibFiles = kotlinStdlibJar
+    val compilerFiles = kotlinCompilerJar
+    inputs.files(stdlibFiles)
+    inputs.files(compilerFiles)
     val pipWheelFile = layout.buildDirectory.file("pip/pip-$pipVersion-py3-none-any.whl")
     inputs.file(pipWheelFile)
     val pyDir = layout.buildDirectory.dir("pyruntime")
@@ -235,6 +246,17 @@ val runtimeAssets by tasks.registering(GeneratedDirTask::class) {
         }
         // pip checks the wheel's file name, so keep the standard "name-version-tags.whl" form.
         pipWheelFile.get().asFile.copyTo(File(runtime, "pip-$pipVersion-py3-none-any.whl"), overwrite = true)
+
+        // --- Kotlin: standard library and the compiler's extension descriptors ---
+        val kotlinDir = File(runtime, "kotlin").apply { mkdirs() }
+        stdlibFiles.singleFile.copyTo(File(kotlinDir, "kotlin-stdlib.jar"), overwrite = true)
+        ZipFile(compilerFiles.singleFile).use { zip ->
+            zip.entries().asSequence().filter { !it.isDirectory && it.name.startsWith("META-INF/extensions/") }.forEach { e ->
+                val dest = File(kotlinDir, "plugin-root/" + e.name)
+                dest.parentFile.mkdirs()
+                zip.getInputStream(e).use { input -> dest.outputStream().use { input.copyTo(it) } }
+            }
+        }
 
         // --- TinyCC: compiler headers, runtime library sources and bionic headers from the NDK ---
         val ndkSysroot = File(sdkDir, "ndk/$ndkVersionUsed/toolchains/llvm/prebuilt").listFiles()!!
@@ -346,6 +368,10 @@ dependencies {
 
     implementation(libs.ecj)
     implementation(libs.r8)
+    // Kotlin programs are compiled on the device with the same compiler version the app uses.
+    implementation(libs.kotlin.compiler.embeddable)
+    kotlinStdlibJar(libs.kotlin.stdlib) { isTransitive = false }
+    kotlinCompilerJar(libs.kotlin.compiler.embeddable) { isTransitive = false }
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 

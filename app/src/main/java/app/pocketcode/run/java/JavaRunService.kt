@@ -28,9 +28,9 @@ class JavaRunService : Service() {
 
         override fun run(
             tty: ParcelFileDescriptor, dexPath: String, mainClass: String, args: Array<String>,
-            workDir: String, callback: IJavaRunCallback,
+            workDir: String, appClasses: Boolean, callback: IJavaRunCallback,
         ) {
-            val worker = Thread(null, { execute(tty, dexPath, mainClass, args, workDir, callback) }, "main", 128L * 1024 * 1024)
+            val worker = Thread(null, { execute(tty, dexPath, mainClass, args, workDir, appClasses, callback) }, "main", 128L * 1024 * 1024)
             worker.start()
         }
     }
@@ -39,7 +39,7 @@ class JavaRunService : Service() {
 
     private fun execute(
         tty: ParcelFileDescriptor, dexPath: String, mainClass: String, args: Array<String>,
-        workDir: String, callback: IJavaRunCallback,
+        workDir: String, appClasses: Boolean, callback: IJavaRunCallback,
     ) {
         val fd = tty.fileDescriptor
         val out = PrintStream(FileOutputStream(fd), true, "UTF-8")
@@ -67,7 +67,9 @@ class JavaRunService : Service() {
         val threadsBefore = Thread.getAllStackTraces().keys
         var code = 0
         try {
-            val loader = InMemoryDexClassLoader(ByteBuffer.wrap(File(dexPath).readBytes()), JavaRunService::class.java.classLoader?.parent)
+            // Java programs see only the platform; Kotlin programs also need kotlin-stdlib, which the app has.
+            val parent = if (appClasses) JavaRunService::class.java.classLoader else JavaRunService::class.java.classLoader?.parent
+            val loader = InMemoryDexClassLoader(ByteBuffer.wrap(File(dexPath).readBytes()), parent)
             val cls = loader.loadClass(mainClass)
             val main = cls.getMethod("main", Array<String>::class.java)
             if (!Modifier.isStatic(main.modifiers)) {
@@ -118,7 +120,7 @@ class JavaRunService : Service() {
             out.println(current.toString())
             for (frame in current.stackTrace) {
                 val cn = frame.className
-                if (cn.startsWith("java.lang.reflect.") || cn.startsWith("app.pocketcode.") ||
+                if (cn.startsWith("java.lang.reflect.") || cn.startsWith("app.pocketcode.") || cn.startsWith("jdk.internal.reflect.") ||
                     cn.startsWith("dalvik.system.") || cn.startsWith("java.lang.Thread")
                 ) break
                 out.println("\tat $frame")

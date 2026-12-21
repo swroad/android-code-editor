@@ -66,6 +66,7 @@ object SetiIcons {
             LanguageId.C -> "c"
             LanguageId.Cpp -> "cpp"
             LanguageId.Java -> "java"
+            LanguageId.Kotlin -> "kotlin"
             LanguageId.JavaScript -> "javascript"
             LanguageId.Html -> "html"
             LanguageId.Css -> "css"

@@ -134,6 +134,7 @@ class RunController(private val context: Context, private val scope: CoroutineSc
                     RunKind.C -> Runtimes.ensureTcc(context) { preparing = it }
                     RunKind.JavaScript -> Runtimes.ensureJavaScript(context)
                     RunKind.Java -> Runtimes.ensureJava(context)
+                    RunKind.Kotlin -> Runtimes.ensureKotlin(context)
                     else -> return@launch
                 }
             } catch (e: Exception) {
@@ -145,6 +146,7 @@ class RunController(private val context: Context, private val scope: CoroutineSc
             preparing = null
             val session = when (request.kind) {
                 RunKind.Java -> TerminalSession(JavaProcess(context, request.file, request.workDir, request.args), TRANSCRIPT_ROWS, sessionClient)
+                RunKind.Kotlin -> TerminalSession(JavaProcess(context, request.file, request.workDir, request.args, kotlin = true), TRANSCRIPT_ROWS, sessionClient)
                 else -> {
                     val (exe, args) = command(request)
                     TerminalSession(exe, request.workDir.absolutePath, args.toTypedArray(), environment(), TRANSCRIPT_ROWS, sessionClient)
@@ -274,6 +276,7 @@ class RunController(private val context: Context, private val scope: CoroutineSc
             RunKind.C -> "tcc -run $name"
             RunKind.JavaScript -> "qjs $name"
             RunKind.Java -> "java $name"
+            RunKind.Kotlin -> "kotlinc $name"
             else -> name
         } + "   \u001b[2m(${request.workDir.absolutePath})"
     }

@@ -39,6 +39,8 @@ class Settings(context: Context) {
     var storagePromptDismissed by boolPref("storagePromptDismissed", false)
     /** The workspace root the examples were last copied into (see Workspace.prepare). */
     var samplesInstalledAt by pref("samplesInstalledAt", "")
+    /** Example file names already offered, so examples added by an update are copied once. */
+    var samplesSeen by listPref("samplesSeen")
     /** Where the app's folder (examples/ and workspace/) lives on shared storage; empty = Documents/PocketCode. */
     var baseFolder by pref("baseFolder", "")
     /** True once the user has picked (or confirmed) where the app's folder goes. */

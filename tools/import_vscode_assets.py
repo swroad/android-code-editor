@@ -37,6 +37,12 @@ LANGUAGES = [
     ("shell", "shellscript/syntaxes/shell-unix-bash.tmLanguage.json", "source.shell", "shellscript/language-configuration.json", None),
 ]
 
+# Languages VS Code does not ship: (language id, grammar and configuration in tools/extra-languages/, scope).
+EXTRA_LANGUAGES = [
+    # From fwcd/vscode-kotlin (MIT), see licenses/vscode-kotlin-MIT.txt.
+    ("kotlin", "kotlin/kotlin.tmLanguage.json", "source.kotlin", "kotlin/language-configuration.json"),
+]
+
 THEMES = {
     # output id: (theme file, display name)
     "dark_modern": ("dark_modern.json", "Dark Modern"),
@@ -99,6 +105,26 @@ def flatten_theme(path):
     return {"name": data.get("name"), "type": data.get("type", base.get("type")), "colors": colors, "tokenColors": tokens}
 
 
+def import_extra_languages():
+    extra = os.path.join(ROOT, "tools", "extra-languages")
+    entries = []
+    for lang_id, grammar, scope, config in EXTRA_LANGUAGES:
+        lang_dir = os.path.join(OUT, lang_id)
+        os.makedirs(lang_dir, exist_ok=True)
+        dst_name = os.path.basename(grammar)
+        shutil.copyfile(os.path.join(extra, grammar), os.path.join(lang_dir, dst_name))
+        cfg = fix_language_configuration(load_jsonc(os.path.join(extra, config)))
+        with open(os.path.join(lang_dir, "language-configuration.json"), "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=1)
+        entries.append({
+            "grammar": f"textmate/{lang_id}/{dst_name}",
+            "name": lang_id,
+            "scopeName": scope,
+            "languageConfiguration": f"textmate/{lang_id}/language-configuration.json",
+        })
+    return entries
+
+
 def main():
     if len(sys.argv) != 2:
         print(__doc__); sys.exit(1)
@@ -122,6 +148,7 @@ def main():
         if embedded:
             entry["embeddedLanguages"] = embedded
         entries.append(entry)
+    entries += import_extra_languages()
     with open(os.path.join(OUT, "languages.json"), "w", encoding="utf-8") as f:
         json.dump({"languages": entries}, f, ensure_ascii=False, indent=1)
 

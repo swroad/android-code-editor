@@ -910,7 +910,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         val doc = activeDoc ?: return message("실행할 파일을 먼저 여세요.")
         when (doc.language.run) {
             RunKind.None -> {
-                message("${doc.language.displayName} 파일은 실행할 수 없어요. C, Java, Python, JavaScript를 실행할 수 있어요.")
+                message("${doc.language.displayName} 파일은 실행할 수 없어요. C, Java, Kotlin, Python, JavaScript를 실행할 수 있어요.")
                 return
             }
             RunKind.HtmlPreview -> {
@@ -925,6 +925,10 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (doc.isUntitled) {
             saveAs(doc) { runActive() }
+            return
+        }
+        if (doc.language.run == RunKind.Kotlin && doc.name.endsWith(".kts")) {
+            message("Kotlin 스크립트(.kts)는 아직 실행할 수 없어요. .kt 파일에 fun main()을 써 주세요.")
             return
         }
         val start = {

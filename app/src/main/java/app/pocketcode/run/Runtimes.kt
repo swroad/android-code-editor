@@ -31,6 +31,8 @@ object Runtimes {
     fun pythonHome(context: Context) = File(runtimeDir(context), "python")
     fun tccDir(context: Context) = File(runtimeDir(context), "tcc")
     fun javaBootJar(context: Context) = File(runtimeDir(context), "java/java-boot.jar")
+    /** kotlin-stdlib.jar and the compiler's plugin root (see KotlinCompiler). */
+    fun kotlinHome(context: Context) = File(runtimeDir(context), "kotlin")
     fun jsPrelude(context: Context) = File(runtimeDir(context), "js/pocket-prelude.js")
     fun homeDir(context: Context) = File(context.filesDir, "home").apply { mkdirs() }
     fun tmpDir(context: Context) = File(context.cacheDir, "tmp").apply { mkdirs() }
@@ -246,6 +248,29 @@ object Runtimes {
             copyAsset(context, "runtime/java-boot.jar", jar)
             markCurrent(context, dir)
         }
+    }
+
+    suspend fun ensureKotlin(context: Context) = withContext(Dispatchers.IO) {
+        ensureJava(context)
+        mutex.withLock {
+            val dir = kotlinHome(context)
+            if (isCurrent(context, dir)) return@withLock
+            dir.deleteRecursively()
+            dir.mkdirs()
+            copyAsset(context, "runtime/kotlin/kotlin-stdlib.jar", File(dir, "kotlin-stdlib.jar"))
+            copyAssetDir(context, "runtime/kotlin/plugin-root", File(dir, "plugin-root"))
+            markCurrent(context, dir)
+        }
+    }
+
+    private fun copyAssetDir(context: Context, asset: String, dest: File) {
+        val children = context.assets.list(asset).orEmpty()
+        if (children.isEmpty()) {
+            copyAsset(context, asset, dest)
+            return
+        }
+        dest.mkdirs()
+        for (child in children) copyAssetDir(context, "$asset/$child", File(dest, child))
     }
 
     /**

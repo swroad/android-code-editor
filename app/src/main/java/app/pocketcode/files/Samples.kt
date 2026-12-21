@@ -7,11 +7,14 @@ import java.io.File
 object Samples {
     fun names(context: Context): List<String> = context.assets.list("samples")?.toList() ?: emptyList()
 
-    /** Copies the examples that are not in [target] yet. */
-    fun install(context: Context, target: File): Boolean {
+    /** The examples of the first versions, before the list of seen examples was kept. */
+    val ORIGINAL = listOf("Main.java", "hello.c", "hello.js", "hello.py", "index.html", "script.js", "style.css")
+
+    /** Copies the examples (or just [only]) that are not in [target] yet. */
+    fun install(context: Context, target: File, only: List<String>? = null): Boolean {
         target.mkdirs()
         var copied = false
-        for (name in names(context)) {
+        for (name in only ?: names(context)) {
             val dest = File(target, name)
             if (dest.exists()) continue
             context.assets.open("samples/$name").use { input -> dest.outputStream().use { input.copyTo(it) } }

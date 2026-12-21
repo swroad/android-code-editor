@@ -90,6 +90,23 @@ class UiFlowTest {
     }
 
     @Test
+    fun runKotlinSample() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: IdeViewModel
+            scenario.onActivity { vm = ViewModelProvider(it)[IdeViewModel::class.java] }
+            runSample(vm, "hello.kt")
+            // The first Kotlin compile loads the whole compiler.
+            waitUntil("Kotlin prompt", 300_000) {
+                transcript(vm).contains("이름을 입력하세요") || transcript(vm).contains("컴파일 실패") || transcript(vm).contains("오류")
+            }
+            assertTrue(transcript(vm).replace("\n", " | "), transcript(vm).contains("이름을 입력하세요"))
+            onMain { vm.runner.sendText("Kim\r") }
+            waitUntil("Kotlin result", 30_000) { transcript(vm).contains("평균 이상: Kim, Park") }
+            assertTrue(transcript(vm), transcript(vm).contains("안녕하세요, Kim님!"))
+        }
+    }
+
+    @Test
     fun shellTerminalAndThemesWork() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var vm: IdeViewModel
