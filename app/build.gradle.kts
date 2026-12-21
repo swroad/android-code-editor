@@ -4,6 +4,11 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath("org.ow2.asm:asm-commons:9.8") }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -212,6 +217,54 @@ val downloadPip by tasks.registering {
 val kotlinStdlibJar by configurations.creating
 val kotlinCompilerJar by configurations.creating
 
+/**
+ * The Kotlin compiler is written for a desktop JVM. A few of its classes refer to desktop-only
+ * Java APIs (java.lang.management for timing, java.awt/javax.swing for IntelliJ's UI-thread
+ * checks, java.beans.Introspector, javax.management). Android has none of these, and apps cannot
+ * add classes in java.*, so the references are rewritten to small stand-ins in app.pocketcode.kshim.
+ */
+val relocatedKotlinCompiler = layout.buildDirectory.file("kotlinc/kotlin-compiler-android.jar")
+val relocateKotlinCompiler by tasks.registering {
+    val input = kotlinCompilerJar
+    val output = relocatedKotlinCompiler
+    inputs.files(input)
+    outputs.file(output)
+    doLast {
+        val prefixes = listOf(
+            "java/lang/management/" to "app/pocketcode/kshim/management/",
+            "java/awt/" to "app/pocketcode/kshim/awt/",
+            "javax/swing/" to "app/pocketcode/kshim/swing/",
+            "java/beans/Introspector" to "app/pocketcode/kshim/beans/Introspector",
+            "javax/management/" to "app/pocketcode/kshim/jmx/",
+        )
+        val remapper = object : org.objectweb.asm.commons.Remapper() {
+            override fun map(internalName: String): String {
+                for ((from, to) in prefixes) if (internalName.startsWith(from)) return to + internalName.removePrefix(from)
+                return internalName
+            }
+        }
+        val out = output.get().asFile
+        out.parentFile.mkdirs()
+        ZipFile(input.singleFile).use { zin ->
+            ZipOutputStream(out.outputStream().buffered()).use { zout ->
+                for (e in zin.entries().asSequence()) {
+                    if (e.isDirectory) continue
+                    var bytes = zin.getInputStream(e).use { it.readBytes() }
+                    if (e.name.endsWith(".class")) {
+                        val reader = org.objectweb.asm.ClassReader(bytes)
+                        val writer = org.objectweb.asm.ClassWriter(0)
+                        reader.accept(org.objectweb.asm.commons.ClassRemapper(writer, remapper), 0)
+                        bytes = writer.toByteArray()
+                    }
+                    zout.putNextEntry(ZipEntry(e.name).apply { time = 0L })
+                    zout.write(bytes)
+                    zout.closeEntry()
+                }
+            }
+        }
+    }
+}
+
 /** assets: Python standard library, pip, TinyCC headers/runtime sources, Java boot class path, Kotlin. */
 val runtimeAssets by tasks.registering(GeneratedDirTask::class) {
     dependsOn(preparePythonRuntime, downloadPip)
@@ -369,7 +422,13 @@ dependencies {
     implementation(libs.ecj)
     implementation(libs.r8)
     // Kotlin programs are compiled on the device with the same compiler version the app uses.
-    implementation(libs.kotlin.compiler.embeddable)
+    // The compiler jar is used after relocateKotlinCompiler rewrote its desktop-only references.
+    implementation(files(relocatedKotlinCompiler).builtBy(relocateKotlinCompiler))
+    implementation("org.jetbrains.kotlin:kotlin-script-runtime:${libs.versions.kotlin.get()}")
+    implementation("org.jetbrains.kotlin:kotlin-reflect:${libs.versions.kotlin.get()}")
+    implementation("org.jetbrains.kotlin:kotlin-daemon-embeddable:${libs.versions.kotlin.get()}")
+    // StAX: the compiler reads its compiler.xml with Aalto, which needs the javax.xml.stream API.
+    implementation("javax.xml.stream:stax-api:1.0-2")
     kotlinStdlibJar(libs.kotlin.stdlib) { isTransitive = false }
     kotlinCompilerJar(libs.kotlin.compiler.embeddable) { isTransitive = false }
 
