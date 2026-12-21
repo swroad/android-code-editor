@@ -74,6 +74,8 @@ object KotlinCompiler {
             jvmTarget = "1.8"
             moduleName = "main"
             suppressVersionWarnings = true
+            // The fast jar reader memory-maps jars and frees them with JDK internals Android lacks.
+            useFastJarFileSystem = false
         }
 
         var errors = 0

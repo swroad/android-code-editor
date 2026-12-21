@@ -237,8 +237,14 @@ val relocateKotlinCompiler by tasks.registering {
             "java/beans/Introspector" to "app/pocketcode/kshim/beans/Introspector",
             "javax/management/" to "app/pocketcode/kshim/jmx/",
         )
+        // Whole classes replaced by Android versions with the same methods.
+        val classes = mapOf(
+            // IntelliJ's sun.misc.Unsafe wrapper looks up methods Android's Unsafe lacks.
+            "org/jetbrains/kotlin/com/intellij/util/containers/Unsafe" to "app/pocketcode/kshim/IntellijUnsafe",
+        )
         val remapper = object : org.objectweb.asm.commons.Remapper() {
             override fun map(internalName: String): String {
+                classes[internalName]?.let { return it }
                 for ((from, to) in prefixes) if (internalName.startsWith(from)) return to + internalName.removePrefix(from)
                 return internalName
             }
