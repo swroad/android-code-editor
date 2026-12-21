@@ -254,7 +254,8 @@ val relocateKotlinCompiler by tasks.registering {
         ZipFile(input.singleFile).use { zin ->
             ZipOutputStream(out.outputStream().buffered()).use { zout ->
                 for (e in zin.entries().asSequence()) {
-                    if (e.isDirectory) continue
+                    // Replaced classes are left out; the app has its own under the new name.
+                    if (e.isDirectory || e.name.removeSuffix(".class") in classes) continue
                     var bytes = zin.getInputStream(e).use { it.readBytes() }
                     if (e.name.endsWith(".class")) {
                         val reader = org.objectweb.asm.ClassReader(bytes)
